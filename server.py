@@ -200,6 +200,7 @@ LANG_PACK = {
         "modal_apply": "✓ Übernehmen",
         "modal_seek_mid": "⏩ Mitte",
         "modal_seek_title": "Zur Mitte springen (50%)",
+        "modal_search_err": "Suchfehler: ",
         "settings_saved_banner": "✓ Einstellungen erfolgreich gespeichert!",
         "sec_servers": "🎬 Medienserver (Jellyfin / Plex)",
         "btn_test_jf": "🔌 Jellyfin Verbindung prüfen",
@@ -311,36 +312,35 @@ LANG_PACK = {
         "modal_apply": "✓ Apply",
         "modal_seek_mid": "⏩ Mid",
         "modal_seek_title": "Jump to middle (50%)",
+        "modal_search_err": "Search error: ",
         "settings_saved_banner": "✓ Settings saved successfully!",
-        "sec_local": "📁 1. Local Media Storage (Hard Drives & Mounts)",
-        "btn_test_path": "📂 Test Path",
-        "lbl_paths": "Container Media Path(s)",
-        "sub_paths": "Default: <code>/media</code>. Matches your Docker volume mount.",
-        "lbl_local_scan": "Enable local storage scan (automatically deduplicated with Jellyfin/Plex)",
-        "sec_servers": "🎬 2. Media Servers (Jellyfin / Plex)",
-        "btn_test_jf": "🔌 Test Jellyfin",
-        "btn_test_plex": "🍿 Test Plex",
-        "lbl_jf_url": "Jellyfin Server IP & Port",
-        "sub_jf_url": "Default Port: <strong>8096</strong> (e.g. <code>192.168.1.50:8096</code>)",
+        "sec_servers": "🎬 Media Servers (Jellyfin / Plex)",
+        "btn_test_jf": "🔌 Test Jellyfin Connection",
+        "btn_test_plex": "🍿 Test Plex Connection",
+        "lbl_jf_url": "Jellyfin Server Address & Port",
+        "sub_jf_url": "e.g. <code>192.168.1.50:8096</code>",
         "lbl_jf_key": "Jellyfin API Key",
-        "sub_jf_key": "Generated in Jellyfin: Dashboard ➔ API Keys",
-        "lbl_plex_url": "Plex Server IP & Port (Optional)",
-        "sub_plex_url": "Default Port: <strong>32400</strong> (e.g. <code>192.168.1.50:32400</code>)",
+        "sub_jf_key": "Created in Jellyfin: Dashboard ➔ API Keys",
+        "lbl_plex_url": "Plex Server Address & Port (Optional)",
+        "sub_plex_url": "e.g. <code>192.168.1.50:32400</code>",
         "lbl_plex_token": "Plex Token (Optional)",
-        "sub_plex_token": "Your personal X-Plex-Token",
-        "sec_audio": "⚡ 3. Download Criteria & Audio Mastering",
-        "lbl_min_dur": "Min. Track Duration (seconds)",
-        "sub_min_dur": "Prevents stingers, logos and sound effects (Default: 25s)",
-        "lbl_max_dur": "Max. Track Duration (seconds)",
-        "sub_max_dur": "Prevents full OST albums and long loops (Default: 270s)",
-        "lbl_fade": "<strong>Smooth Audio Fade-In & Fade-Out:</strong> 1.5s gentle fade-in, 3.0s fade-out",
-        "sec_lang": "🌐 4. Interface Language",
-        "lbl_lang": "Select UI Language",
-        "btn_save_settings": "💾 Save & Apply Settings",
+        "sub_plex_token": "X-Plex-Token",
+        "sec_appearance": "🎨 Appearance & Background",
+        "lbl_bg_url": "Background Image URL (Wallpaper / Movie Collage)",
+        "sub_bg_url": "Enter custom wallpaper URL or local container image path (Default: Vintage Cinema Collage).",
+        "sec_audio": "⚡ Audio & Download",
+        "lbl_min_dur": "Min. Track Duration (sec)",
+        "sub_min_dur": "Filters out short stingers & jingles (Default: 25s)",
+        "lbl_max_dur": "Max. Track Duration (sec)",
+        "sub_max_dur": "Filters out full albums & endless loops (Default: 270s)",
+        "lbl_fade": "<strong>Fade-In / Fade-Out:</strong> 1.5s gentle fade-in, 3.0s fade-out",
+        "sec_lang": "🌐 Language",
+        "lbl_lang": "Interface Language",
+        "btn_save_settings": "💾 Save Settings",
         "btn_cancel_settings": "Cancel",
-        "lib_title": "Discovered Libraries & Media Directories:",
-        "lib_desc": "Overview of all storage paths and media server libraries indexed by Theme Fetcher:",
-        "lib_empty": "No libraries indexed yet. Click 'Scan All' to scan your media!"
+        "lib_title": "Media Libraries & Directories",
+        "lib_desc": "Indexed libraries and directories:",
+        "lib_empty": "No libraries indexed yet. Click 'Scan All'!"
     }
 }
 
@@ -1135,7 +1135,7 @@ def find_all_candidates(search_expr: str, blacklist: List[str], min_dur: int, ma
 def post_process_audio(input_file: Path, output_file: Path, duration: int, fade: bool = True):
     temp_processed = input_file.parent / f"processed_{input_file.name}"
     
-    af_filter = []
+    af_filter = ["loudnorm=I=-16:TP=-1.5:LRA=11"]
     if fade:
         af_filter.append("afade=t=in:ss=0:d=1.5")
         if duration and duration > 6:
@@ -1235,6 +1235,9 @@ def search_and_download(item: dict, custom_query_or_url: Optional[str] = None, c
             "--audio-format", "mp3",
             "--audio-quality", "192K",
             "--no-playlist",
+            "--no-warnings",
+            "--no-check-certificates",
+            "--extractor-args", "youtube:player_client=android,web",
             "-o", temp_template,
             chosen_video["url"]
         ]
@@ -2484,7 +2487,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 </div>
 
                 <div id="themeModalLoading" style="padding:25px; text-align:center; color:var(--text-muted);">
-                    Suche Soundtrack-Kandidaten auf YouTube & SoundCloud...
+                    {get_t(cfg, "modal_searching")}
                 </div>
 
                 <div id="themeModalList" style="display:none;"></div>
@@ -2637,9 +2640,14 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                     }}
 
                     if (!data.ok || !data.candidates || data.candidates.length === 0) {{
-                        list.innerHTML = '<div style=\"text-align:center; padding:20px; color:var(--text-muted);\">No matching soundtracks found. Try a different search query above!</div>';
+                        list.innerHTML = '<div style="text-align:center; padding:20px; color:var(--text-muted);">{get_t(cfg, "modal_no_matches")}</div>';
                         return;
                     }}
+
+                    window.modalCandidates = {{}};
+                    data.candidates.forEach(c => {{
+                        window.modalCandidates[c.id] = c;
+                    }});
 
                     list.innerHTML = data.candidates.map(c => `
                         <div class="candidate-row" style="padding:12px; border-bottom:1px solid #2b2f38; display:flex; flex-direction:column; gap:8px;">
@@ -2651,7 +2659,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                                         • <a href="${{c.url}}" target="_blank" rel="noopener" style="color:#7db2ff; text-decoration:none;">{get_t(cfg, "modal_open_yt")}</a>
                                     </div>
                                 </div>
-                                <button type="button" class="btn-sm success" style="padding:6px 14px; font-weight:600;" onclick="applyCandidateTheme('${{currentModalItemId}}', '${{c.url}}', '${{encodeURIComponent(c.title || \'\')}}')">{get_t(cfg, "modal_apply")}</button>
+                                <button type="button" class="btn-sm success" id="btn_apply_${{c.id}}" style="padding:6px 14px; font-weight:600;" onclick="applyCandidateById('${{c.id}}')">{get_t(cfg, "modal_apply")}</button>
                             </div>
                             
                             <div style="display:flex; align-items:center; gap:8px; background:#181b20; padding:6px 10px; border-radius:6px; border:1px solid #2d323b;">
@@ -2670,17 +2678,23 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 }} catch (e) {{
                     loading.style.display = 'none';
                     list.style.display = 'block';
-                    list.innerHTML = '<div style=\"color:#ff8585; padding:15px;\">Search error: ' + e + '</div>';
+                    list.innerHTML = '<div style="color:#ff8585; padding:15px;">{get_t(cfg, "modal_search_err")}' + e + '</div>';
                 }}
             }}
 
-            async function applyCandidateTheme(itemId, customUrl, encodedTitle) {{
-                const modal = document.getElementById('themeModal');
+            async function applyCandidateById(candidateId) {{
+                const c = (window.modalCandidates && window.modalCandidates[candidateId]) || {{}};
+                const btn = document.getElementById('btn_apply_' + candidateId);
+                if (btn) {{
+                    btn.innerText = '⏳';
+                    btn.disabled = true;
+                }}
+
                 closeModal('themeModal');
 
                 const form = document.createElement('form');
                 form.method = 'POST';
-                form.action = '/replace/' + itemId;
+                form.action = '/replace/' + currentModalItemId;
                 
                 const inpTab = document.createElement('input');
                 inpTab.type = 'hidden';
@@ -2703,17 +2717,13 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 const inpUrl = document.createElement('input');
                 inpUrl.type = 'hidden';
                 inpUrl.name = 'custom_input';
-                inpUrl.value = customUrl;
+                inpUrl.value = c.url || ('https://www.youtube.com/watch?v=' + candidateId);
                 form.appendChild(inpUrl);
 
                 const inpTitle = document.createElement('input');
                 inpTitle.type = 'hidden';
                 inpTitle.name = 'custom_title';
-                try {{
-                    inpTitle.value = decodeURIComponent(encodedTitle || '');
-                }} catch(e) {{
-                    inpTitle.value = encodedTitle || '';
-                }}
+                inpTitle.value = c.title || '';
                 form.appendChild(inpTitle);
 
                 document.body.appendChild(form);
