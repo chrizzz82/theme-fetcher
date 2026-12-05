@@ -1,53 +1,114 @@
-# Changelog
+# Changelog — Theme Fetcher
 
-All notable changes to **Theme Fetcher** will be documented in this file.
+All notable changes and version history for **Theme Fetcher**.
+
+---
+
+## [v30] - 2026-12-05
+
+### 🎬 Cinema Artwork & Glassmorphism
+- **Atmospheric Background:** Replaced generic dark background with a high-definition cinema projector and auditorium artwork.
+- **Enhanced Visibility:** Lowered dark gradient overlays from 85–95% opacity to 45–70%, making the background clearly visible.
+- **Translucent Glass Table:** Converted tables, cards, and modals to 62% frosted glass styling (`backdrop-filter: blur(16px)`), allowing the cinema theme to shine through behind media rows.
+
+### 🔇 Dialogue & Scene Blocking
+- **Soundtrack & Score Enforcement:** Automated YouTube search queries now strictly enforce `Official Soundtrack Score` and `Main Title Theme`.
+- **Extended Keyword Blacklist:** Actively blocks dialogue, scene snippets, reviews, and clutter (filtering words like `scene`, `clip`, `dialogue`, `interview`, `reaction`, `review`, `talk`, `making of`, `cover version`).
+
+### 🚫 Audio Stream Stabilization
+- **Removed SoundCloud:** Completely eliminated `scsearch` queries due to cross-origin resource sharing (CORS) and token playback blocks.
+- **YouTube Stream Fix:** Tuned `/api/candidate-stream` to use stream format `140/ba/b` paired with Android/Safari client emulation and HTTP 307 redirects to eliminate 403-Forbidden errors in the browser audio preview.
+
+---
+
+## [v29] - 2026-12-05
+
+### 🧹 Architecture & Streamlining
+- **Removed Local Filesystem Scanner:** Completely eliminated the raw folder crawler (`scan_local_folders`). Jellyfin (and optional Plex) now act as the single source of truth for metadata.
+- **Database Auto-Purge:** The server automatically deletes legacy local scanner items and faulty directory associations (e.g. `/AC3` subfolder mismatches) upon startup and during scans.
+- **Clean Configuration UI:** Removed redundant local folder path inputs and test buttons from the settings page.
+- **Concise UI Copy:** Replaced lengthy descriptive texts with clean, direct labels across all UI components.
+
+---
+
+## [v28] - 2026-12-05
+
+### 🐛 Bug Fixes & Stability
+- **Release Tag Cleaner (`clean_release_title`):** Automated filtering of scene release strings (e.g. `A Nightmare on Elm Street 7 German 1994 DVDRiP XviD-ERT` ➔ `A Nightmare on Elm Street 7 (1994)`). Strips codec tags (`1080p`, `DVDRiP`, `x264`, `AC3`, `DTS`) and release group suffixes (`-ERT`, `-POE`, `-RED`, `-Pate`).
+- **YouTube Link Normalization:** Enforced absolute URLs (`https://www.youtube.com/watch?v=...`) for all search modal results, resolving local 404 JSON errors (`{"detail": "Not Found"}`).
+- **Interactive Audio Feedback:** Play button now displays visual status icons: `⏳` during stream loading, `⏸` during active playback, and `⚠️` with tooltip if an audio stream is blocked.
+- **Eliminated Substring Matching:** Removed flawed subfolder matching logic (`d_slug in title_slug`) that erroneously assigned movies with `AC3` in their name to unrelated `/AC3` directories.
+- **Excluded Non-Media Folders:** Explicitly ignores subdirectories named `ac3`, `dts`, `cd1`, `cd2`, `disc1`, `sample`, and `subs`.
+- **Deterministic Item IDs:** Switched from runtime `hash()` to persistent `hashlib.md5()` IDs.
+
+---
+
+## [v27] - 2026-12-05
+
+### 🚀 OMV & Docker Multi-Mount Support
+- **OMV Mount Auto-Discovery:** Implemented `get_container_media_mounts()` to dynamically scan container root mounts (`/oldmovies`, `/filme`, `/serien`, etc.) without requiring a hardcoded `/media` structure.
+- **Fuzzy Path Segment Translation:** Automatically bridges path mismatches between Jellyfin internal paths (`/media/old.movies/...`) and container mount points (`/oldmovies/...`).
+- **Scene Directory Fix:** Resolved issue where dotted directory names (e.g. `.x264-RED`) were misidentified as files, preventing improper navigation to parent directories.
+- **Video Extension Verification:** Only true video files (`.mkv`, `.mp4`, `.avi`, `.ts`) trigger parent directory lookups.
+
+---
+
+## [v26] - 2026-12-05
+
+### 🖼️ Direct Local Artwork Engine
+- **Local Storage Priority (Prio 1):** Poster images are now loaded directly from media directories (`poster.jpg`, `folder.jpg`, `cover.jpg`, `<film>-poster.jpg`).
+- **Zero-Latency Dashboard (0ms):** Eliminates blocking parallel Jellyfin API image requests, resolving browser timeouts and placeholder icons.
+- **Artwork Hierarchy:** 1. Local Image File ➔ 2. Local Poster Cache ➔ 3. Jellyfin/Plex API (with 3-second timeout) ➔ 4. SVG Initial Avatar Fallback.
 
 ---
 
 ## [v25] - 2026-11-24
 
-### 🚀 Highlights & Major Improvements
-- **Strict Series Root-Folder Scanner:** Reworked recursive folder scanner to strictly identify television show roots. Ignores individual episode files (`.mkv`, `.mp4`), season folders (`Staffel 1`, `Season 02`), and disc subdirectories.
-- **Image & Fanart Exclusion:** Prevents directories containing only images (`poster.jpg`, `fanart.jpg`, `extrafanart/`) or metadata from registering as standalone media entries.
-- **Clean Production Codebase:** Streamlined server architecture and removed deprecated debug hooks for enhanced container performance.
-
-### 🐛 Fixed
-- Fixed duplicated entries for television series caused by recursive filesystem traversing.
-- Resolved Jellyfin type mapping to strictly accept `Movie`, `Series`, and `BoxSet`.
+### 📦 Structural Refinement
+- **Strict Series Root Identification:** Series crawler identifies root television directories only, ignoring individual episode files and season folders (`Season 01`, `Staffel 2`).
+- **Metadata Folder Exclusion:** Prevents directories containing only artwork or auxiliary data (`extrafanart/`, `fanart.jpg`) from being cataloged as media items.
+- **Docker Architecture Cleanup:** Removed legacy debug endpoints and optimized container runtime footprints.
 
 ---
 
 ## [v24] - 2026-11-21
 
-### ✨ Added
-- **Integrated Web Audio Player:** In-browser audio streaming directly from search results with real-time scrub/seek slider, play/pause toggles, and track duration counters.
-- **Mid-Track Seek (`⏩ Mid`):** Instant jump button (50% track duration) to quickly check whether a candidate contains the actual theme hook or dialogue intro.
-- **Soundtrack Identification Engine:** Cross-references media titles against MusicBrainz and Wikidata to detect official scores and composers before executing audio queries.
-- **HTML Badge Status Fix:** Rendered status badges natively (`✓ Present` in emerald green, `✕ Missing` in red) replacing legacy raw strings.
+### 🎧 Audio & Spürhund Engine
+- **In-Browser Audio Player:** Integrated streaming player with real-time scrub bar, play/pause controls, and time display.
+- **Mid-Track Seek (`⏩ Mid`):** Quick jump button (50% position) to quickly verify whether a candidate contains the actual theme hook.
+- **Soundtrack Spürhund:** Integrated automated queries to MusicBrainz and Wikidata to look up official soundtrack names and composers prior to searching.
+- **Visual Status Badges:** Styled indicators for status overview (`✓ Present` in emerald green, `✕ Missing` in red).
 
 ---
 
 ## [v23] - 2026-11-20
 
-### ✨ Added
-- **Bilingual Interface:** Full dynamic language toggle between German (🇩🇪 DE) and English (🇬🇧 EN) across all UI elements, settings, and status messages.
-- **Dark Mode UI Overhaul:** Rebuilt frontend layout with slate/graphite theme (`#121417`), responsive grid layouts, and modal windows.
-- **Real-Time Row Progress Indicators:** Individual progress bars per row displaying active steps (`Searching`, `Downloading`, `Mastering`).
+### 🌐 Localization & Themes
+- **Bilingual Support:** Language switcher (🇩🇪 DE / 🇬🇧 EN) for all settings, interface components, and progress notifications.
+- **Slate Dark UI:** Modernized interface utilizing deep slate tones and responsive modal dialogue windows.
+- **Granular Row Progress:** Real-time progress bars per media entry displaying background steps (`Searching`, `Downloading`, `Mastering`).
 
 ---
 
-## [v20] - 2026-11-18
+## [v20 - v22] - 2026-11-18
 
-### ✨ Added
-- **Plex Media Server Integration:** Full support for Plex libraries, authentication tokens (`X-Plex-Token`), and collection synchronization.
-- **Multi-Disk Path Resolver:** Automatic cross-mount translation between host paths and container mount points (`/media`, multi-disk UUID paths).
-- **Audio Mastering Pipeline:** Automated ffmpeg audio normalizer applying 1.5s fade-in and 3.0s fade-out curves for seamless background playback in media centers.
+### 🎬 Media Server Integration & Processing
+- **Plex Media Server:** Native integration for Plex libraries using `X-Plex-Token` authentication and collection syncing.
+- **Audio Mastering Pipeline:** Automated ffmpeg post-processor applying 1.5s fade-in and 3.0s fade-out curves at 192 kbps.
 
 ---
 
-## [v1.0] - 2026-11-15
+## [v10 - v19] - 2026-11-16 to 2026-11-18
 
-### 🌟 Initial Release
-- **Jellyfin API Support:** Automated library fetching for movies, series, and box sets via Jellyfin REST API.
-- **Audio Retrieval:** Autonomous soundtrack search and extraction using `yt-dlp` and `ffmpeg`.
-- **Dockerized Architecture:** Containerized deployment with persistent state, configuration management, and web dashboard.
+### 🎛️ Interactive Controls & Collections
+- **Theme Selection Modal:** Interactive dialog showing the top search candidates for manual selection and preview.
+- **Blacklist Management:** Deleted theme songs are registered to a blacklist to avoid repetitive unwanted auto-downloads.
+- **BoxSet & Collection Synchronization:** Added theme handling and metadata directory syncing for movie collections and franchises.
+
+---
+
+## [v1 - v6] - 2026-11-15
+
+### 🌟 Initial Releases
+- Initial containerized deployment for ZimaOS and Jellyfin.
+- Core FastAPI server providing basic library inspection, `yt-dlp` audio downloading, and automated `theme.mp3` placement.
