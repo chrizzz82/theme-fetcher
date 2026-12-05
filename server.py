@@ -7,7 +7,7 @@ import threading
 import subprocess
 import requests
 from pathlib import Path
-from typing import List, Optional, Tuple, Dict
+from typing import List, Optional, Tuple, Dict, Union
 from fastapi import FastAPI, Form, HTTPException, Response
 from fastapi.responses import HTMLResponse, FileResponse, RedirectResponse
 from pydantic import BaseModel
@@ -60,6 +60,7 @@ EXCLUDE_KEYWORDS = [
 
 THEME_REGEX = re.compile(r".*themes?.*\.(mp3|m4a|flac|ogg|wav|aac|opus)$", re.IGNORECASE)
 
+# Multi-Language Dictionary
 LANG_PACK = {
     "de": {
         "app_title": "Theme Fetcher",
@@ -310,7 +311,7 @@ scan_progress = {
     "current_step": "Ready",
     "current_item_id": "",
     "current_item_title": "",
-    "item_status": {},
+    "item_status": {},  # item_id -> {"status": str, "percent": int, "step": str}
     "processed": 0,
     "total": 0,
     "percent": 0,
@@ -377,6 +378,7 @@ def normalize_tab(tab_name: str) -> str:
 
 
 def find_theme_file_in_dir(d: Path) -> Optional[Path]:
+    """Findet tolerant jede Theme-Audiodatei im Ordner oder in Staffel-Unterordnern"""
     if not d.exists() or not d.is_dir():
         return None
     try:
@@ -393,48 +395,81 @@ def find_theme_file_in_dir(d: Path) -> Optional[Path]:
     return None
 
 
-def find_local_cover_image(d: Path, title: str = "", raw_path_str: str = "") -> Optional[Path]:
+def find_local_cover_image(d: Union[Path, str], title: str = "", raw_path_str: str = "") -> Optional[Path]:
+    """Tolerante Cover-Erkennung: Prüft Verzeichnis, Dateinamen des Films und typische Plakat-Muster direkt auf der Festplatte"""
     img_exts = {".jpg", ".jpeg", ".png", ".webp"}
 
+    # 1. Prüfe zuerst direkt neben der Videodatei (z. B. Inception-poster.jpg, Inception.jpg, folder.jpg)
     if raw_path_str:
         try:
-            rp = Path(raw_path_str)
-            base_dir = rp.parent if rp.is_file() or rp.suffix else rp
+            rp = resolve_media_path(raw_path_str)
+            base_dir = rp.parent if (rp.is_file() or rp.suffix) else rp
+            if not base_dir.exists():
+                base_dir = resolve_media_path(str(base_dir))
+
             if base_dir.exists() and base_dir.is_dir():
-                stem = rp.stem.lower()
+                stem = rp.stem
+                # A. Exakter Match mit Film-/Serienstem (z.B. Avatar-poster.jpg oder Avatar.jpg)
                 for ext in img_exts:
-                    for suffix in ("-poster", ".poster", "-cover", ""):
-                        candidate = base_dir / f"{rp.stem}{suffix}{ext}"
-                        if candidate.exists() and candidate.is_file() and candidate.stat().st_size > 1000:
+                    for suffix in ("-poster", ".poster", "-cover", ".cover", "-front", ""):
+                        candidate = base_dir / f"{stem}{suffix}{ext}"
+                        if candidate.exists() and candidate.is_file() and candidate.stat().st_size > 500:
+                            return candidate
+
+                # B. Standard-Plakatnamen im selben Verzeichnis
+                for cand_name in ("poster", "folder", "cover", "front", "default", "movie", "show"):
+                    for ext in img_exts:
+                        candidate = base_dir / f"{cand_name}{ext}"
+                        if candidate.exists() and candidate.is_file() and candidate.stat().st_size > 500:
                             return candidate
         except Exception:
             pass
 
-    if not d.exists() or not d.is_dir():
+    # 2. Prüfe das übergebene Medien-Verzeichnis (d)
+    dir_path = None
+    if d:
+        p = Path(d)
+        dir_path = p if p.exists() else resolve_media_path(str(d))
+
+    if not dir_path or not dir_path.exists() or not dir_path.is_dir():
         return None
 
+    # Sammle alle Bild-Kandidaten im Ordner
     candidates = []
     try:
-        for f in d.iterdir():
-            if f.is_file() and f.suffix.lower() in img_exts and f.stat().st_size > 1000:
+        for f in dir_path.iterdir():
+            if f.is_file() and f.suffix.lower() in img_exts and f.stat().st_size > 500:
                 candidates.append(f)
     except Exception:
-        return None
+        pass
+
+    # 3. Falls Staffel-Ordner (z.B. Season 01/), schaue auch im übergeordneten Serien-Ordner nach
+    if not candidates and dir_path.parent.exists() and dir_path.parent != dir_path:
+        parent_name = dir_path.name.lower()
+        if any(x in parent_name for x in ("season", "staffel", "specials")) or re.match(r"^s\d+$", parent_name):
+            try:
+                for f in dir_path.parent.iterdir():
+                    if f.is_file() and f.suffix.lower() in img_exts and f.stat().st_size > 500:
+                        candidates.append(f)
+            except Exception:
+                pass
 
     if not candidates:
         return None
 
     title_slug = slugify(title) if title else ""
 
+    # A. Bevorzuge typische Plakat-Namen (Kodi, Plex, Jellyfin Standard)
     for f in candidates:
         fname = f.stem.lower()
         if fname in ("poster", "folder", "cover", "front", "default", "show", "movie"):
             return f
-        if "poster" in fname or "cover" in fname or "folder" in fname or "front" in fname:
+        if any(k in fname for k in ("poster", "-cover", ".cover", "folder", "front")):
             return f
         if title_slug and title_slug in slugify(fname):
             return f
 
+    # B. Metadaten-Check: Plakate sind Hochformat (Höhe > Breite)
     portraits = []
     if Image is not None:
         for f in candidates:
@@ -450,6 +485,7 @@ def find_local_cover_image(d: Path, title: str = "", raw_path_str: str = "") -> 
         portraits.sort(key=lambda x: abs(x[0] - 1.48))
         return portraits[0][1]
 
+    # C. Fallback: Erstes Bild, das kein Backdrop / Fanart / Banner ist
     for f in candidates:
         fname = f.stem.lower()
         if not any(x in fname for x in ("backdrop", "fanart", "thumb", "banner", "logo", "clearart", "art", "landscape")):
@@ -459,6 +495,7 @@ def find_local_cover_image(d: Path, title: str = "", raw_path_str: str = "") -> 
 
 
 def resolve_media_path(raw_path_str: str) -> Path:
+    """Multi-disk path mapping: Resolves media paths across container mounts"""
     raw_str = raw_path_str.replace("\\", "/")
     p = Path(raw_str)
     if p.exists():
@@ -508,12 +545,13 @@ def get_jellyfin_headers(api_key: str) -> dict:
     return {
         "X-Emby-Token": clean_key,
         "X-MediaBrowser-Token": clean_key,
-        "Authorization": f'MediaBrowser Token="{clean_key}", Client="ThemeFetcher", Device="MediaServer", DeviceId="theme-fetcher-app", Version="2.5.0"',
+        "Authorization": f'MediaBrowser Token="{clean_key}", Client="ThemeFetcher", Device="MediaServer", DeviceId="theme-fetcher-app", Version="2.6.0"',
         "Accept": "application/json"
     }
 
 
 def check_jellyfin_has_theme(jf_url: str, api_key: str, jf_raw_id: str) -> Tuple[bool, str]:
+    """Fragt Jellyfin direkt über die API, ob bereits ein ThemeSong hinterlegt ist"""
     if not jf_url or not api_key or not jf_raw_id:
         return False, ""
     headers = get_jellyfin_headers(api_key)
@@ -537,11 +575,13 @@ def check_jellyfin_has_theme(jf_url: str, api_key: str, jf_raw_id: str) -> Tuple
 
 
 
+"""Soundtrack-Spuerhund Integration"""
 import re
 import requests
 
 def discover_soundtrack(title: str, orig: str = "", tmdb_id: str = "") -> dict:
     info = {"title": "", "composer": "", "source": "", "display": "", "direct_url": ""}
+    # MusicBrainz
     clean = re.sub(r"[^\w\s]", "", orig or title).strip()
     headers = {"User-Agent": "ThemeFetcher/1.6.0"}
     try:
@@ -562,6 +602,7 @@ def discover_soundtrack(title: str, orig: str = "", tmdb_id: str = "") -> dict:
     except Exception:
         pass
 
+    # Wikidata
     try:
         w_url = "https://www.wikidata.org/w/api.php"
         wp = {"action": "wbsearchentities", "search": clean, "language": "de", "format": "json", "limit": "3"}
@@ -609,6 +650,7 @@ def discover_soundtrack_info(item: dict) -> dict:
     return info
 
 def check_item_theme(it: dict, existing: Optional[dict] = None, cfg: Optional[dict] = None) -> Tuple[bool, str, Optional[Path]]:
+    """Tiefensuche: Prüft Festplatten & Jellyfin-API auf vorhandene theme.mp3"""
     existing = existing or {}
     candidates = []
 
@@ -649,6 +691,7 @@ def check_item_theme(it: dict, existing: Optional[dict] = None, cfg: Optional[di
             it["dir"] = d_str
             return True, d_str, theme_file
 
+    # Recursive search in /media mount for matching folder name
     title_raw = it.get("title", "").strip().lower()
     title_slug = slugify(title_raw)
     media_base = Path("/media")
@@ -670,6 +713,7 @@ def check_item_theme(it: dict, existing: Optional[dict] = None, cfg: Optional[di
         except Exception:
             pass
 
+    # Doppelter Boden: Prüfe direkt über Jellyfin API
     if cfg and it.get("source") == "Jellyfin" and it.get("jf_raw_id") and cfg.get("jellyfin_url"):
         has_jf_theme, t_name = check_jellyfin_has_theme(cfg["jellyfin_url"], cfg.get("jellyfin_api_key", ""), it["jf_raw_id"])
         if has_jf_theme:
@@ -745,15 +789,19 @@ def scan_local_folders(paths_str: str, filter_type: Optional[str] = None, exclud
                 rpath = Path(root)
                 rname_lower = rpath.name.lower()
 
+                # Ignoriere versteckte, Papierkorb- und Systemordner
                 if rpath.name.startswith(".") or rname_lower in ignore_folder_names:
                     dirs.clear()
                     continue
 
+                # Ignoriere Staffel- / Disc-Unterordner, falls diese direkt erreicht werden
                 if is_season_or_disc_dir(rpath.name):
                     dirs.clear()
                     continue
 
+                # Wenn wir uns direkt im Mount-Root oder in einem Sammel-Verzeichnis (z. B. /media/Serien oder /media/Filme) befinden
                 if rpath == base or (rpath.parent == base and rname_lower in ("serien", "series", "tv", "shows", "tv shows", "filme", "movies", "film", "bilder", "photos")):
+                    # Nur bei Film-Sammelordnern: Suche nach einzelnen Videodateien (keine Bilder!)
                     if rname_lower in ("filme", "movies", "film"):
                         video_files = [f for f in files if Path(f).suffix.lower() in video_exts]
                         for vf in video_files:
@@ -783,16 +831,19 @@ def scan_local_folders(paths_str: str, filter_type: Optional[str] = None, exclud
                             })
                     continue
 
+                # Prüfe Inhalt des aktuellen Verzeichnisses (Bilder werden komplett ignoriert)
                 video_files = [f for f in files if Path(f).suffix.lower() in video_exts]
                 has_seasons = any(is_season_or_disc_dir(d) for d in dirs)
                 has_theme = bool(find_theme_file_in_dir(rpath))
                 
+                # Erkennt Serien an Staffel-Unterordnern, Episodennamen im Video oder am Überordner 'Serien'
                 is_series = is_series_parent_dir(rpath) or has_seasons or any(
                     re.search(r"[sS]\d{1,2}[eE]\d{1,2}|\b\d{1,2}x\d{2}\b|staffel", f, re.IGNORECASE)
                     for f in video_files
                 )
 
                 if is_series:
+                    # Serien-Hauptordner: Nur aufnehmen, wenn Staffeln, Videos oder Themes vorhanden sind
                     if has_seasons or video_files or has_theme:
                         if filter_type and filter_type != "Serie":
                             dirs.clear()
@@ -817,9 +868,11 @@ def scan_local_folders(paths_str: str, filter_type: Optional[str] = None, exclud
                             "year": year,
                             "dir": str(rpath)
                         })
+                    # ZWINGEND: Niemals in Staffel- oder Folgen-Unterordner absteigen!
                     dirs.clear()
                     continue
 
+                # Film-Ordner (Ordner enthält Videodatei oder bereits ein theme.mp3)
                 if video_files or has_theme:
                     if filter_type and filter_type != "Film":
                         dirs.clear()
@@ -844,9 +897,11 @@ def scan_local_folders(paths_str: str, filter_type: Optional[str] = None, exclud
                         "year": year,
                         "dir": str(rpath)
                     })
+                    # ZWINGEND: Nicht in Unterordner (z.B. extrafanart, trailers) absteigen!
                     dirs.clear()
                     continue
 
+                # Wenn keine Videos oder Serienstrukturen vorhanden sind: Nicht weiter durchsuchen wenn es nur Bilder sind
                 if not any(Path(f).suffix.lower() in video_exts for f in files) and not dirs:
                     dirs.clear()
 
@@ -1363,6 +1418,7 @@ def search_and_download(item: dict, custom_query_or_url: Optional[str] = None, c
 
 
 def run_scan(scope: str = "all"):
+    """Führt entweder einen strikten Einzelkategorie-Scan oder einen globalen Komplett-Scan aus"""
     global scan_progress, stop_requested
     if scan_progress["is_running"]:
         return
@@ -1422,13 +1478,16 @@ def run_scan(scope: str = "all"):
             raw_items.extend(loc_items)
             all_scanned_folders.extend(loc_folders)
 
+        # 1. Sammle neu eingelesene Items
         current_state_items = {}
         for it in raw_items:
             current_state_items[it["id"]] = it
 
+        # 2. DEDUPLIZIERUNG: 1 Film / Serie = 1 Zeile
         unified_items = {}
         source_prio = {"Jellyfin": 3, "Plex": 2, "Lokal": 1}
 
+        # Behalte Items anderer Kategorien unangetastet!
         existing_other = {}
         existing_same = {}
         for k, v in state.get("items", {}).items():
@@ -1455,6 +1514,7 @@ def run_scan(scope: str = "all"):
                 else:
                     unified_items[unique_key] = {**it, **existing}
 
+        # Strikte Filterung: Verarbeite NUR Items der gewählten Rubrik!
         items_to_process = list(unified_items.values())
         if scope != "all":
             items_to_process = [it for it in items_to_process if it.get("type") == scope]
@@ -1498,6 +1558,7 @@ def run_scan(scope: str = "all"):
             }
             existing_same[item_id] = record
 
+        # Speichere die bearbeitete Kategorie zusammen mit den unangetasteten anderen Kategorien ab
         state["items"] = {**existing_other, **existing_same}
 
         if scope == "all":
@@ -1513,6 +1574,7 @@ def run_scan(scope: str = "all"):
 
 
 def run_download_queue(scope: str = "all"):
+    """Lädt fehlende Themes in die Warteschlange – unterstützt Fortschrittsbalken pro Zeile & global"""
     global scan_progress, stop_requested
     if scan_progress["is_running"]:
         return
@@ -1605,6 +1667,12 @@ def run_download_queue(scope: str = "all"):
 
 @app.get("/poster/{item_id}")
 def get_poster(item_id: str):
+    """Liefert das Cover:
+    1. PRIO: Knallhart direkt aus dem lokalen Medienordner der Festplatte (0ms, blitzschnell)
+    2. PRIO: Lokaler Cache (falls zuvor geladen)
+    3. PRIO: Jellyfin / Plex API Fallback
+    4. PRIO: Hübsche Initialen-SVG als Ausfallsicherung
+    """
     state = load_state()
     cfg = load_config()
     item = state["items"].get(item_id)
@@ -1612,17 +1680,39 @@ def get_poster(item_id: str):
         raise HTTPException(status_code=404)
 
     cached_cover = POSTERS_DIR / f"{item_id}.jpg"
+
+    # 1. PRIO: Knallhart direkt aus dem lokalen Medienordner!
+    p = item.get("dir", "")
+    raw_p = item.get("raw_path", "")
+    cover_file = find_local_cover_image(p, title=item.get("title", ""), raw_path_str=raw_p)
+    if cover_file and cover_file.exists():
+        ext = cover_file.suffix.lower()
+        media_type = "image/jpeg"
+        if ext == ".png":
+            media_type = "image/png"
+        elif ext == ".webp":
+            media_type = "image/webp"
+
+        try:
+            if not cached_cover.exists() or cached_cover.stat().st_size != cover_file.stat().st_size:
+                shutil.copyfile(cover_file, cached_cover)
+        except Exception:
+            pass
+        return FileResponse(cover_file, media_type=media_type, headers={"Cache-Control": "public, max-age=604800"})
+
+    # 2. PRIO: Lokaler Cache (falls früher bereits geladen oder hinterlegt)
     if cached_cover.exists() and cached_cover.stat().st_size > 500:
         return FileResponse(cached_cover, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=604800"})
 
+    # 3. PRIO: Jellyfin Image API (nur als Fallback, falls auf der Platte kein Cover liegt)
     if item.get("source") == "Jellyfin" and item.get("jf_raw_id") and cfg.get("jellyfin_url"):
         jf_url = clean_url_input(cfg["jellyfin_url"])
         raw_id = item["jf_raw_id"]
         api_key = cfg.get("jellyfin_api_key", "").strip()
-        
+
         img_headers = {
             "X-Emby-Token": api_key,
-            "Authorization": f'MediaBrowser Token="{api_key}", Client="ThemeFetcher", Device="MediaServer", DeviceId="theme-fetcher-app", Version="2.5.0"'
+            "Authorization": f'MediaBrowser Token="{api_key}", Client="ThemeFetcher", Device="MediaServer", DeviceId="theme-fetcher-app", Version="2.6.0"'
         }
 
         for img_type in ("Primary", "Thumb", "Backdrop"):
@@ -1632,7 +1722,7 @@ def get_poster(item_id: str):
                     img_url,
                     headers=img_headers,
                     params={"fillWidth": "300", "quality": "90", "api_key": api_key},
-                    timeout=8
+                    timeout=3
                 )
                 if r.status_code == 200 and len(r.content) > 500:
                     ct = r.headers.get("Content-Type", "image/jpeg")
@@ -1644,11 +1734,12 @@ def get_poster(item_id: str):
             except Exception:
                 pass
 
+    # 4. PRIO: Plex Thumbnail (nur als Fallback)
     if item.get("source") == "Plex" and item.get("plex_thumb") and cfg.get("plex_url"):
         plex_url = clean_url_input(cfg["plex_url"])
         token = cfg.get("plex_token", "").strip()
         try:
-            r = requests.get(f"{plex_url}{item['plex_thumb']}", headers={"X-Plex-Token": token}, timeout=8)
+            r = requests.get(f"{plex_url}{item['plex_thumb']}", headers={"X-Plex-Token": token}, timeout=3)
             if r.status_code == 200 and len(r.content) > 500:
                 ct = r.headers.get("Content-Type", "image/jpeg")
                 try:
@@ -1659,15 +1750,7 @@ def get_poster(item_id: str):
         except Exception:
             pass
 
-    p = Path(item.get("dir", ""))
-    cover_file = find_local_cover_image(p, title=item.get("title", ""), raw_path_str=item.get("raw_path", ""))
-    if cover_file and cover_file.exists():
-        try:
-            shutil.copyfile(cover_file, cached_cover)
-        except Exception:
-            pass
-        return FileResponse(cover_file, headers={"Cache-Control": "public, max-age=604800"})
-
+    # 5. PRIO: Saubere SVG-Initialen als Fallback
     initial = (item.get("title") or "?")[0].upper()
     svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="60" height="90" viewBox="0 0 60 90">
         <rect width="100%" height="100%" fill="#262a32" rx="4"/>
@@ -1692,6 +1775,7 @@ def stream_audio(item_id: str):
 
 @app.get("/api/candidate-stream")
 def candidate_stream(v: str):
+    """Extrahiert direkte Audio-Stream-URL via yt-dlp für schnelles Vorhören ohne Download"""
     target = f"https://www.youtube.com/watch?v={v}" if not v.startswith("http") else v
     try:
         cmd = ["yt-dlp", "-g", "-f", "ba[ext=m4a]/ba/b", target]
@@ -1706,6 +1790,7 @@ def candidate_stream(v: str):
 
 @app.get("/api/theme-candidates/{item_id}")
 def api_theme_candidates(item_id: str, q: Optional[str] = None):
+    """Liefert die Top 5-8 Theme-Vorschläge inklusive Spürhund-Metadaten für das Auswahl-Modal"""
     state = load_state()
     cfg = load_config()
     item = state["items"].get(item_id)
@@ -1981,7 +2066,7 @@ def get_settings_page():
         <div class="nav-back">
             <a href="/">{get_t(cfg, "back_to_lib")}</a>
         </div>
-        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v25</span></h1>
+        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v26</span></h1>
 
         <form method="post" action="/settings">
             <div class="card">
@@ -2408,7 +2493,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v25</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v26</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -2526,7 +2611,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                     <button class="modal-close" onclick="closeModal('themeModal')">&times;</button>
                 </h2>
                 
-                <div id="soundtrackBanner" style="display:none; background:#192636; border:1px solid #2b4566; color:#7db2ff; padding:8px 12px; border-radius:6px; margin: 10px 0; font-size:0.85rem;"></div>
+                <div id="themeSpuerhundBanner" style="display:none; background:#192636; border:1px solid #2b4566; color:#7db2ff; padding:8px 12px; border-radius:6px; margin: 10px 0; font-size:0.85rem;"></div>
 
                 <div style="display:flex; gap:6px; margin: 12px 0 16px 0;">
                     <input type="text" id="themeSearchInput" placeholder="{get_t(cfg, 'modal_search_placeholder')}" style="flex:1;">
@@ -2544,8 +2629,9 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
         <script>
             let currentModalItemId = null;
 
+            // Audio-Autostopp & 50% Standard-Lautstärke
             document.addEventListener('play', function(e){{
-                e.target.volume = 0.5;
+                e.target.volume = 0.5; // Angenehme Standard-Lautstärke
                 var audios = document.getElementsByTagName('audio');
                 for(var i = 0, len = audios.length; i < len; i++){{
                     if(audios[i] != e.target){{
@@ -2668,7 +2754,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                     loading.style.display = 'none';
                     list.style.display = 'block';
 
-                    const banner = document.getElementById('soundtrackBanner');
+                    const banner = document.getElementById('themeSpuerhundBanner');
                     if (data.soundtrack_info && data.soundtrack_info.display) {{
                         banner.style.display = 'block';
                         banner.innerHTML = '🎯 <strong>Erkannter Soundtrack:</strong> ' + data.soundtrack_info.display + ' <span style="color:#8b929a;">(Quelle: ' + data.soundtrack_info.source + ')</span>';
@@ -2786,6 +2872,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                         document.getElementById('progDown').innerText = data.new_downloaded;
                         document.getElementById('progFail').innerText = data.failed;
 
+                        // Tabellen-Fortschrittsbalken pro Zeile
                         if (data.current_item_id) {{
                             const barBox = document.getElementById('prog_bar_box_' + data.current_item_id);
                             const barFill = document.getElementById('prog_bar_fill_' + data.current_item_id);
