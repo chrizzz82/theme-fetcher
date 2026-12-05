@@ -1,3 +1,4 @@
+import hashlib
 import os
 import json
 import re
@@ -31,6 +32,36 @@ COLLECTIONS_DIR.mkdir(parents=True, exist_ok=True)
 
 VIDEO_EXTS = {".mkv", ".mp4", ".avi", ".ts", ".mov", ".m4v", ".iso", ".wmv", ".webm", ".flv"}
 
+SCENE_JUNK_REGEX = re.compile(
+    r'\b('
+    r'german|deutsch|english|dl|multi|dubbed|ac3|dts(-hd)?|truehd|atmos|dd\+?5\.1|5\.1|7\.1|'
+    r'1080[pi]|720[pi]|2160[pi]|4k|uhd|bluray|bdrip|dvdrip|hdtv|web-?dl|web-?rip|'
+    r'x264|x265|h264|hevc|xvid|divx|remux|repack|proper|internal|microhd|unrated|extended'
+    r')\b',
+    re.IGNORECASE
+)
+
+def clean_release_title(raw_name: str) -> tuple[str, Optional[str]]:
+    """Entfernt Scene-Tags (1080p, x264, AC3, DVDRiP, German) und extrahiert Jahreszahl zuverlässig"""
+    s = re.sub(r"[\._]", " ", raw_name).strip()
+    # Entferne Release-Group am Ende (-ERT, -POE, -Pate, -RED etc.)
+    s = re.sub(r"-[a-zA-Z0-9]+$", "", s).strip()
+
+    year = None
+    m_year = re.search(r"\b(19\d\d|20\d\d)\b", s)
+    if m_year:
+        year = m_year.group(1)
+        idx = m_year.start()
+        title_part = s[:idx].strip()
+        if len(title_part) >= 2:
+            s = title_part
+
+    s = SCENE_JUNK_REGEX.sub("", s)
+    s = re.sub(r"[\(\[\)\]]", "", s)
+    s = re.sub(r"\s+", " ", s).strip(" -")
+    return s or raw_name, year
+
+
 def clean_key(s: str) -> str:
     """Entfernt Punkte, Striche, Sonderzeichen für fehlertolerantes Mount-Matching"""
     return re.sub(r"[^a-zA-Z0-9]", "", str(s)).lower()
@@ -57,8 +88,6 @@ def get_container_media_mounts() -> List[Path]:
 LOCAL_THEMES_DIR.mkdir(parents=True, exist_ok=True)
 
 DEFAULT_CONFIG = {
-    "local_media_paths": os.getenv("LOCAL_MEDIA_DIR", "/media"),
-    "local_scan_enabled": os.getenv("LOCAL_SCAN_ENABLED", "true").lower() in ("true", "1", "yes"),
     "jellyfin_url": os.getenv("JELLYFIN_URL", "").rstrip("/"),
     "jellyfin_api_key": os.getenv("JELLYFIN_API_KEY", ""),
     "jf_metadata_dir": os.getenv("JF_METADATA_DIR", "/jellyfin-metadata"),
@@ -70,7 +99,7 @@ DEFAULT_CONFIG = {
     "audio_fade": True,
     "embed_cover": True,
     "auto_download": False,
-    "ui_language": "en"
+    "ui_language": "de"
 }
 
 EXCLUDE_KEYWORDS = [
@@ -171,35 +200,30 @@ LANG_PACK = {
         "modal_seek_mid": "⏩ Mitte",
         "modal_seek_title": "Zur Mitte springen (50%)",
         "settings_saved_banner": "✓ Einstellungen erfolgreich gespeichert!",
-        "sec_local": "📁 1. Lokale Medienquellen (Festplatte)",
-        "btn_test_path": "📂 Pfad testen",
-        "lbl_paths": "Medienpfad(e) im Container",
-        "sub_paths": "Standard: <code>/media</code>. Entspricht deinem Docker Volume Mount.",
-        "lbl_local_scan": "Lokalen Festplatten-Scan aktivieren (wird automatisch dedupliziert)",
-        "sec_servers": "🎬 2. Medienserver (Jellyfin / Plex)",
-        "btn_test_jf": "🔌 Jellyfin testen",
-        "btn_test_plex": "🍿 Plex testen",
-        "lbl_jf_url": "Jellyfin Server-IP & Port",
-        "sub_jf_url": "Standard-Port: <strong>8096</strong> (z. B. <code>192.168.1.50:8096</code>)",
+        "sec_servers": "🎬 Medienserver (Jellyfin / Plex)",
+        "btn_test_jf": "🔌 Jellyfin Verbindung prüfen",
+        "btn_test_plex": "🍿 Plex Verbindung prüfen",
+        "lbl_jf_url": "Jellyfin Server-Adresse & Port",
+        "sub_jf_url": "z. B. <code>192.168.1.50:8096</code>",
         "lbl_jf_key": "Jellyfin API-Key",
         "sub_jf_key": "Erstellt unter Jellyfin: Dashboard ➔ API-Schlüssel",
-        "lbl_plex_url": "Plex Server-IP & Port (Optional)",
-        "sub_plex_url": "Standard-Port: <strong>32400</strong> (z. B. <code>192.168.1.50:32400</code>)",
+        "lbl_plex_url": "Plex Server-Adresse & Port (Optional)",
+        "sub_plex_url": "z. B. <code>192.168.1.50:32400</code>",
         "lbl_plex_token": "Plex Token (Optional)",
-        "sub_plex_token": "Dein persönlicher X-Plex-Token",
-        "sec_audio": "⚡ 3. Download-Kriterien & Audio-Veredelung",
-        "lbl_min_dur": "Min. Titellänge (Sekunden)",
-        "sub_min_dur": "Verhindert Jingles und kurze Soundeffekte (Standard: 25s)",
-        "lbl_max_dur": "Max. Titellänge (Sekunden)",
-        "sub_max_dur": "Verhindert ganze Alben und Loops (Standard: 270s)",
-        "lbl_fade": "<strong>Sanftes Ein- und Ausblenden (Fade-In / Fade-Out):</strong> 1.5s sanft anblenden, 3s ausblenden",
-        "sec_lang": "🌐 4. Sprache / Language",
-        "lbl_lang": "Benutzeroberfläche / Interface Language",
-        "btn_save_settings": "💾 Einstellungen speichern & anwenden",
+        "sub_plex_token": "X-Plex-Token",
+        "sec_audio": "⚡ Audio & Download",
+        "lbl_min_dur": "Min. Titellänge (Sek.)",
+        "sub_min_dur": "Filtert kurze Jingles heraus (Standard: 25s)",
+        "lbl_max_dur": "Max. Titellänge (Sek.)",
+        "sub_max_dur": "Filtert Alben und Endlos-Loops heraus (Standard: 270s)",
+        "lbl_fade": "<strong>Fade-In / Fade-Out:</strong> 1.5s sanft anblenden, 3s sanft ausblenden",
+        "sec_lang": "🌐 Sprache / Language",
+        "lbl_lang": "Oberfläche",
+        "btn_save_settings": "💾 Einstellungen speichern",
         "btn_cancel_settings": "Abbrechen",
-        "lib_title": "Gefundene Mediatheken & Verzeichnisse:",
-        "lib_desc": "Hier siehst du alle Mediatheken und Pfade, die Jellyfin und deine Festplatte gemeldet haben:",
-        "lib_empty": "Bisher keine Bibliotheken erfasst. Klicke auf 'Alles scannen'!"
+        "lib_title": "Mediatheken & Verzeichnisse",
+        "lib_desc": "Erfasste Bibliotheken und Pfade:",
+        "lib_empty": "Keine Bibliotheken erfasst. Klicke auf 'Alles scannen'!"
     },
     "en": {
         "app_title": "Theme Fetcher",
@@ -376,7 +400,11 @@ def save_config(cfg: dict):
 def load_state() -> dict:
     if STATE_FILE.exists():
         try:
-            return json.loads(STATE_FILE.read_text(encoding="utf-8"))
+            data = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+            # Bereinige Altlasten: Entferne alle früheren lokalen Scanner-Einträge
+            if "items" in data:
+                data["items"] = {k: v for k, v in data["items"].items() if v.get("source") != "Lokal"}
+            return data
         except Exception:
             pass
     return {"items": {}, "blacklist": {}, "folders": [], "soundtrack_cache": {}}
@@ -595,7 +623,7 @@ def get_jellyfin_headers(api_key: str) -> dict:
     return {
         "X-Emby-Token": clean_key,
         "X-MediaBrowser-Token": clean_key,
-        "Authorization": f'MediaBrowser Token="{clean_key}", Client="ThemeFetcher", Device="MediaServer", DeviceId="theme-fetcher-app", Version="2.7.0"',
+        "Authorization": f'MediaBrowser Token="{clean_key}", Client="ThemeFetcher", Device="MediaServer", DeviceId="theme-fetcher-app", Version="2.9.0"',
         "Accept": "application/json"
     }
 
@@ -741,23 +769,24 @@ def check_item_theme(it: dict, existing: Optional[dict] = None, cfg: Optional[di
             it["dir"] = d_str
             return True, d_str, theme_file
 
-    # Rekursive Suche über ALLE Container-Mounts nach dem Filmtitel-Ordner
+    # Rekursive Suche über Container-Mounts nach dem Filmtitel-Ordner (nur echte Matches, keine Substrings wie AC3!)
     title_raw = it.get("title", "").strip().lower()
     title_slug = slugify(title_raw)
     for mount in get_container_media_mounts():
-        if mount.exists() and len(title_slug) >= 2:
+        if mount.exists() and len(title_slug) >= 3:
             try:
                 for root, dirs, _ in os.walk(mount):
                     for d in dirs:
                         d_lower = d.lower()
                         d_slug = slugify(d)
-                        if d_lower == title_raw or d_slug == title_slug or (len(title_slug) > 4 and (title_slug in d_slug or d_slug in title_slug)):
+                        if d_lower in ("ac3", "dts", "sample", "subs", "extrafanart"):
+                            continue
+                        if d_lower == title_raw or d_slug == title_slug or (len(title_slug) >= 6 and title_slug in d_slug):
                             cand_dir = Path(root) / d
                             theme_file = find_theme_file_in_dir(cand_dir)
                             if theme_file:
                                 it["dir"] = str(cand_dir)
                                 return True, str(cand_dir), theme_file
-                            it["dir"] = str(cand_dir)
                     if len(Path(root).relative_to(mount).parts) >= 4:
                         dirs.clear()
             except Exception:
@@ -800,255 +829,6 @@ def sync_collection_theme(item: dict, mp3_path: Path, jf_meta_base: str):
         except Exception as e:
             print(f"[Collection Sync Warnung] {e}")
 
-
-def is_season_or_disc_dir(name: str) -> bool:
-    return bool(re.search(r"^(season|staffel|specials|\bs\d+|\bst\d+|cd\d+|disc\d+|folge\b|episodes?\b)", name.strip(), re.IGNORECASE))
-
-def is_series_parent_dir(p: Path) -> bool:
-    parts = [part.lower() for part in p.parts]
-    return any(x in parts for x in ("serien", "series", "tv", "shows", "tv shows", "tv-shows", "tv-serien"))
-
-def scan_local_folders(paths_str: str, filter_type: Optional[str] = None, exclude_slugs: set = None) -> tuple[List[dict], List[str]]:
-    results = []
-    scanned_dirs = []
-    if not paths_str:
-        return results, scanned_dirs
-
-    exclude_slugs = exclude_slugs or set()
-    paths = [p.strip() for p in paths_str.replace(";", ",").split(",") if p.strip()]
-    video_exts = {".mkv", ".mp4", ".avi", ".m4v", ".mov", ".ts", ".iso"}
-    ignore_folder_names = {
-        "@eadir", "$recycle.bin", "system volume information",
-        "extrafanart", "extra fanart", "sample", "samples", "trailers",
-        "subs", "subtitles", ".actors", "featurettes", "behind the scenes"
-    }
-
-    for base_str in paths:
-        base = Path(base_str)
-        if not base.exists() or not base.is_dir():
-            scanned_dirs.append(f"❌ {base_str} (Path does not exist in container)")
-            continue
-
-        scanned_dirs.append(f"📁 Local Storage Mount: {base_str}")
-        try:
-            for root, dirs, files in os.walk(base):
-                global stop_requested
-                if stop_requested:
-                    break
-
-                rpath = Path(root)
-                rname_lower = rpath.name.lower()
-
-                # Ignoriere versteckte, Papierkorb- und Systemordner
-                if rpath.name.startswith(".") or rname_lower in ignore_folder_names:
-                    dirs.clear()
-                    continue
-
-                # Ignoriere Staffel- / Disc-Unterordner, falls diese direkt erreicht werden
-                if is_season_or_disc_dir(rpath.name):
-                    dirs.clear()
-                    continue
-
-                # Wenn wir uns direkt im Mount-Root oder in einem Sammel-Verzeichnis (z. B. /media/Serien oder /media/Filme) befinden
-                if rpath == base or (rpath.parent == base and rname_lower in ("serien", "series", "tv", "shows", "tv shows", "filme", "movies", "film", "bilder", "photos")):
-                    # Nur bei Film-Sammelordnern: Suche nach einzelnen Videodateien (keine Bilder!)
-                    if rname_lower in ("filme", "movies", "film"):
-                        video_files = [f for f in files if Path(f).suffix.lower() in video_exts]
-                        for vf in video_files:
-                            stem = Path(vf).stem
-                            m = re.search(r"^(.*?)\s*[\(\[](\d{4})[\)\]]", stem)
-                            title = m.group(1).strip() if m else re.sub(r"[\._]", " ", stem).strip()
-                            year = m.group(2) if m else None
-                            
-                            if filter_type and filter_type != "Film":
-                                continue
-                            
-                            item_slug = f"{slugify(title)}_{year or ''}"
-                            alt_slug = slugify(title)
-                            vfile_path = str(rpath / vf)
-                            if item_slug in exclude_slugs or alt_slug in exclude_slugs or vfile_path in exclude_slugs:
-                                continue
-                            
-                            results.append({
-                                "id": f"local_{abs(hash(vfile_path))}",
-                                "source": "Lokal",
-                                "type": "Film",
-                                "title": title,
-                                "original_title": "",
-                                "year": year,
-                                "dir": str(rpath),
-                                "raw_path": vfile_path
-                            })
-                    continue
-
-                # Prüfe Inhalt des aktuellen Verzeichnisses (Bilder werden komplett ignoriert)
-                video_files = [f for f in files if Path(f).suffix.lower() in video_exts]
-                has_seasons = any(is_season_or_disc_dir(d) for d in dirs)
-                has_theme = bool(find_theme_file_in_dir(rpath))
-                
-                # Erkennt Serien an Staffel-Unterordnern, Episodennamen im Video oder am Überordner 'Serien'
-                is_series = is_series_parent_dir(rpath) or has_seasons or any(
-                    re.search(r"[sS]\d{1,2}[eE]\d{1,2}|\b\d{1,2}x\d{2}\b|staffel", f, re.IGNORECASE)
-                    for f in video_files
-                )
-
-                if is_series:
-                    # Serien-Hauptordner: Nur aufnehmen, wenn Staffeln, Videos oder Themes vorhanden sind
-                    if has_seasons or video_files or has_theme:
-                        if filter_type and filter_type != "Serie":
-                            dirs.clear()
-                            continue
-                        
-                        m = re.search(r"^(.*?)\s*[\(\[](\d{4})[\)\]]", rpath.name)
-                        title = m.group(1).strip() if m else re.sub(r"[\._]", " ", rpath.name).strip()
-                        year = m.group(2) if m else None
-
-                        item_slug = f"{slugify(title)}_{year or ''}"
-                        alt_slug = slugify(title)
-                        if item_slug in exclude_slugs or alt_slug in exclude_slugs or str(rpath) in exclude_slugs:
-                            dirs.clear()
-                            continue
-
-                        results.append({
-                            "id": f"local_{abs(hash(str(rpath)))}",
-                            "source": "Lokal",
-                            "type": "Serie",
-                            "title": title,
-                            "original_title": "",
-                            "year": year,
-                            "dir": str(rpath)
-                        })
-                    # ZWINGEND: Niemals in Staffel- oder Folgen-Unterordner absteigen!
-                    dirs.clear()
-                    continue
-
-                # Film-Ordner (Ordner enthält Videodatei oder bereits ein theme.mp3)
-                if video_files or has_theme:
-                    if filter_type and filter_type != "Film":
-                        dirs.clear()
-                        continue
-
-                    m = re.search(r"^(.*?)\s*[\(\[](\d{4})[\)\]]", rpath.name)
-                    title = m.group(1).strip() if m else re.sub(r"[\._]", " ", rpath.name).strip()
-                    year = m.group(2) if m else None
-
-                    item_slug = f"{slugify(title)}_{year or ''}"
-                    alt_slug = slugify(title)
-                    if item_slug in exclude_slugs or alt_slug in exclude_slugs or str(rpath) in exclude_slugs:
-                        dirs.clear()
-                        continue
-
-                    results.append({
-                        "id": f"local_{abs(hash(str(rpath)))}",
-                        "source": "Lokal",
-                        "type": "Film",
-                        "title": title,
-                        "original_title": "",
-                        "year": year,
-                        "dir": str(rpath)
-                    })
-                    # ZWINGEND: Nicht in Unterordner (z.B. extrafanart, trailers) absteigen!
-                    dirs.clear()
-                    continue
-
-                # Wenn keine Videos oder Serienstrukturen vorhanden sind: Nicht weiter durchsuchen wenn es nur Bilder sind
-                if not any(Path(f).suffix.lower() in video_exts for f in files) and not dirs:
-                    dirs.clear()
-
-        except Exception as e:
-            print(f"[Lokaler Scan Fehler bei {base_str}] {e}")
-
-    return results, scanned_dirs
-
-
-def test_jellyfin_connection(url: str, api_key: str) -> dict:
-    url = clean_url_input(url)
-    api_key = api_key.strip()
-    if not url:
-        return {"ok": False, "msg": "Please enter Jellyfin IP and port (e.g. 192.168.1.50:8096)"}
-    if not api_key:
-        return {"ok": False, "msg": "Please enter Jellyfin API Key"}
-
-    headers = get_jellyfin_headers(api_key)
-    try:
-        sys_resp = requests.get(f"{url}/System/Info", headers=headers, timeout=6)
-        server_name = "Jellyfin"
-        version = ""
-        if sys_resp.status_code == 200:
-            s_data = sys_resp.json()
-            server_name = s_data.get("ServerName", "Jellyfin")
-            version = s_data.get("Version", "")
-
-        users_resp = requests.get(f"{url}/Users", headers=headers, params={"api_key": api_key}, timeout=6)
-        if users_resp.status_code in (401, 403):
-            return {"ok": False, "msg": f"URL reachable, but API key is invalid (HTTP {users_resp.status_code})"}
-        users_resp.raise_for_status()
-        users = users_resp.json()
-
-        it_resp = requests.get(
-            f"{url}/Items",
-            headers=headers,
-            params={"IncludeItemTypes": "Movie,Series,BoxSet", "Recursive": "true", "Limit": "1", "api_key": api_key},
-            timeout=6
-        )
-        item_count = it_resp.json().get("TotalRecordCount", 0) if it_resp.status_code == 200 else 0
-
-        info_txt = f"Connected to '{server_name}' (v{version}) • {len(users)} users • {item_count} media items found!"
-        return {"ok": True, "msg": info_txt}
-    except requests.exceptions.ConnectTimeout:
-        return {"ok": False, "msg": "Connection timeout. Is Jellyfin running on this IP and port?"}
-    except requests.exceptions.ConnectionError:
-        return {"ok": False, "msg": "Connection refused. Please verify IP and port (e.g. 192.168.1.50:8096)!"}
-    except Exception as e:
-        return {"ok": False, "msg": f"Fehler: {str(e)}"}
-
-
-def test_plex_connection(url: str, token: str) -> dict:
-    url = clean_url_input(url)
-    token = token.strip()
-    if not url:
-        return {"ok": False, "msg": "Please enter Plex IP and port (e.g. 192.168.1.50:32400)"}
-    if not token:
-        return {"ok": False, "msg": "Please enter Plex Token"}
-
-    headers = {"X-Plex-Token": token, "Accept": "application/json"}
-    try:
-        resp = requests.get(f"{url}/", headers=headers, timeout=6)
-        if resp.status_code in (401, 403):
-            return {"ok": False, "msg": "URL reachable, but Plex token is invalid!"}
-        resp.raise_for_status()
-        data = resp.json().get("MediaContainer", {})
-        friendly_name = data.get("friendlyName", "Plex Server")
-        version = data.get("version", "")
-        return {"ok": True, "msg": f"Connected to '{friendly_name}' (v{version})!"}
-    except Exception as e:
-        return {"ok": False, "msg": f"Plex Fehler: {str(e)}"}
-
-
-def test_folder_path(paths_str: str) -> dict:
-    paths_str = paths_str.strip()
-    if not paths_str:
-        return {"ok": False, "msg": "No path specified"}
-
-    paths = [p.strip() for p in paths_str.replace(";", ",").split(",") if p.strip()]
-    details = []
-
-    for p in paths:
-        path_obj = Path(p)
-        if not path_obj.exists():
-            details.append(f"❌ '{p}' does not exist in container")
-        elif not path_obj.is_dir():
-            details.append(f"❌ '{p}' is not a directory")
-        else:
-            try:
-                subdirs = [d.name for d in path_obj.iterdir() if d.is_dir() and not d.name.startswith(".")]
-                files = [f.name for f in path_obj.iterdir() if f.is_file()]
-                details.append(f"✓ '{p}': {len(subdirs)} subdirectories, {len(files)} files")
-            except Exception as e:
-                details.append(f"⚠️ '{p}' Lesefehler: {e}")
-
-    ok = any("✓" in d for d in details)
-    return {"ok": ok, "msg": " | ".join(details)}
 
 
 def fetch_jellyfin_items(url: str, api_key: str, filter_type: Optional[str] = None) -> tuple[List[dict], List[str]]:
@@ -1322,9 +1102,15 @@ def find_all_candidates(search_expr: str, blacklist: List[str], min_dur: int, ma
             vid_title = entry.get("title", "")
             duration = entry.get("duration") or 0
             uploader = entry.get("uploader") or entry.get("channel") or ""
-            url = entry.get("url") or entry.get("webpage_url") or (
-                f"https://www.youtube.com/watch?v={vid_id}" if vid_id else ""
-            )
+            raw_url = entry.get("webpage_url") or entry.get("url") or ""
+            if vid_id and (not raw_url or not raw_url.startswith("http")):
+                url = f"https://www.youtube.com/watch?v={vid_id}"
+            elif raw_url.startswith("http"):
+                url = raw_url
+            elif raw_url:
+                url = f"https://www.youtube.com/watch?v={raw_url}"
+            else:
+                url = f"https://www.youtube.com/watch?v={vid_id}" if vid_id else ""
             lower_title = vid_title.lower()
 
             if not url or vid_id in blacklist:
@@ -1532,24 +1318,14 @@ def run_scan(scope: str = "all"):
                 if it.get("dir"):
                     jf_slugs.add(it["dir"])
 
-        if cfg.get("local_scan_enabled", True):
-            scan_progress["current_step"] = get_t(cfg, "scanning_local", scope=scope_name)
-            loc_items, loc_folders = scan_local_folders(
-                cfg.get("local_media_paths", "/media"),
-                filter_type=filter_type,
-                exclude_slugs=jf_slugs
-            )
-            raw_items.extend(loc_items)
-            all_scanned_folders.extend(loc_folders)
-
         # 1. Sammle neu eingelesene Items
         current_state_items = {}
         for it in raw_items:
             current_state_items[it["id"]] = it
 
-        # 2. DEDUPLIZIERUNG: 1 Film / Serie = 1 Zeile
+        # 2. Saubere Deduplizierung über Jellyfin / Plex
         unified_items = {}
-        source_prio = {"Jellyfin": 3, "Plex": 2, "Lokal": 1}
+        source_prio = {"Jellyfin": 3, "Plex": 2}
 
         # Behalte Items anderer Kategorien unangetastet!
         existing_other = {}
@@ -1599,8 +1375,13 @@ def run_scan(scope: str = "all"):
             scan_progress["current_item_id"] = item_id
 
             existing = existing_same.get(item_id, {})
-            theme_exists, actual_dir, mp3_file = check_item_theme(it, existing, cfg)
+            # Bereinige fehlerhafte Pfade aus Alt-Scans (z.B. wenn dir auf /AC3 oder /Sample zeigte)
+            if it.get("dir") and any(it["dir"].lower().endswith(bad) or f"/{bad}/" in it["dir"].lower() for bad in ("ac3", "dts", "sample", "subs")):
+                it["dir"] = ""
+            if existing.get("dir") and any(existing["dir"].lower().endswith(bad) or f"/{bad}/" in existing["dir"].lower() for bad in ("ac3", "dts", "sample", "subs")):
+                existing["dir"] = ""
 
+            theme_exists, actual_dir, mp3_file = check_item_theme(it, existing, cfg)
             it["dir"] = actual_dir
 
             if theme_exists and it.get("type") == "Collection" and mp3_file:
@@ -1776,7 +1557,7 @@ def get_poster(item_id: str):
 
         img_headers = {
             "X-Emby-Token": api_key,
-            "Authorization": f'MediaBrowser Token="{api_key}", Client="ThemeFetcher", Device="MediaServer", DeviceId="theme-fetcher-app", Version="2.7.0"'
+            "Authorization": f'MediaBrowser Token="{api_key}", Client="ThemeFetcher", Device="MediaServer", DeviceId="theme-fetcher-app", Version="2.9.0"'
         }
 
         for img_type in ("Primary", "Thumb", "Backdrop"):
@@ -1840,15 +1621,29 @@ def stream_audio(item_id: str):
 @app.get("/api/candidate-stream")
 def candidate_stream(v: str):
     """Extrahiert direkte Audio-Stream-URL via yt-dlp für schnelles Vorhören ohne Download"""
-    target = f"https://www.youtube.com/watch?v={v}" if not v.startswith("http") else v
+    v = (v or "").strip()
+    if not v:
+        raise HTTPException(status_code=400, detail="Keine Video-ID angegeben")
+
+    target = v if v.startswith("http") else f"https://www.youtube.com/watch?v={v}"
     try:
-        cmd = ["yt-dlp", "-g", "-f", "ba[ext=m4a]/ba/b", target]
-        res = subprocess.run(cmd, capture_output=True, text=True, timeout=12)
+        cmd = [
+            "yt-dlp",
+            "-g",
+            "-f",
+            "ba/b",
+            "--no-warnings",
+            "--no-check-certificates",
+            "--extractor-args",
+            "youtube:player_client=android,web",
+            target
+        ]
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
         if res.returncode == 0 and res.stdout.strip():
             direct_url = res.stdout.strip().splitlines()[0]
             return RedirectResponse(direct_url)
-    except Exception:
-        pass
+    except Exception as e:
+        print(f"[Candidate Stream Fehler bei {target}] {e}")
     raise HTTPException(status_code=404, detail="Audio-Stream konnte nicht geladen werden")
 
 
@@ -1898,6 +1693,8 @@ def api_theme_candidates(item_id: str, q: Optional[str] = None):
                 dur = c.get("duration") or 0
                 dur_str = f"{int(dur // 60):02d}:{int(dur % 60):02d}" if dur else "-:--"
                 c["duration_str"] = dur_str
+                if not c.get("url") or not str(c["url"]).startswith("http"):
+                    c["url"] = f"https://www.youtube.com/watch?v={cid}"
                 all_found.append(c)
         if len(all_found) >= 6:
             break
@@ -2056,9 +1853,6 @@ class TestPlexReq(BaseModel):
     url: str
     token: str
 
-class TestFolderReq(BaseModel):
-    paths: str
-
 @app.post("/api/test-jellyfin")
 def api_test_jellyfin(data: TestJellyfinReq):
     return test_jellyfin_connection(data.url, data.api_key)
@@ -2066,10 +1860,6 @@ def api_test_jellyfin(data: TestJellyfinReq):
 @app.post("/api/test-plex")
 def api_test_plex(data: TestPlexReq):
     return test_plex_connection(data.url, data.token)
-
-@app.post("/api/test-folder")
-def api_test_folder(data: TestFolderReq):
-    return test_folder_path(data.paths)
 
 
 
@@ -2093,23 +1883,35 @@ def get_settings_page():
         <title>{get_t(cfg, "settings_title")} • Theme Fetcher</title>
         <style>
             :root {{
-                --bg: #121417;
-                --card-bg: #181b20;
-                --border: #262a32;
-                --text: #e4e6eb;
-                --text-muted: #9aa0a6;
-                --primary: #2b7de9;
-                --primary-hover: #1b66c9;
-                --success: #28a745;
-                --danger: #c93b3b;
+                --bg: #0b0d11;
+                --card-bg: rgba(20, 24, 31, 0.85);
+                --border: rgba(255, 255, 255, 0.08);
+                --text: #f0f2f5;
+                --text-muted: #9ba3af;
+                --primary: #3b82f6;
+                --primary-hover: #2563eb;
+                --success: #10b981;
+                --danger: #ef4444;
             }}
             * {{ box-sizing: border-box; }}
-            body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 24px; max-width: 900px; margin: 0 auto; }}
+            body {{
+                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+                background:
+                    linear-gradient(180deg, rgba(11, 13, 17, 0.85) 0%, rgba(11, 13, 17, 0.94) 100%),
+                    radial-gradient(ellipse at 50% 0%, rgba(59, 130, 246, 0.15) 0%, transparent 70%),
+                    url('https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?q=80&w=2070&auto=format&fit=crop') center top / cover no-repeat fixed;
+                background-color: var(--bg);
+                color: var(--text);
+                margin: 0 auto;
+                padding: 24px;
+                max-width: 900px;
+                min-height: 100vh;
+            }}
             .nav-back {{ margin-bottom: 20px; }}
             .nav-back a {{ color: var(--text-muted); text-decoration: none; font-size: 0.95rem; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }}
             .nav-back a:hover {{ color: #fff; }}
             h1 {{ margin: 0 0 20px 0; font-size: 1.7rem; }}
-            .card {{ background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; padding: 22px; margin-bottom: 20px; }}
+            .card {{ background: var(--card-bg); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid var(--border); border-radius: 10px; padding: 22px; margin-bottom: 20px; box-shadow: 0 8px 24px rgba(0,0,0,0.35); }}
             .card h2 {{ margin-top: 0; font-size: 1.15rem; border-bottom: 1px solid var(--border); padding-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }}
             .form-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-top: 14px; }}
             .form-group {{ display: flex; flex-direction: column; gap: 6px; }}
@@ -2130,28 +1932,9 @@ def get_settings_page():
         <div class="nav-back">
             <a href="/">{get_t(cfg, "back_to_lib")}</a>
         </div>
-        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v27</span></h1>
+        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v29</span></h1>
 
         <form method="post" action="/settings">
-            <div class="card">
-                <h2>
-                    <span>{get_t(cfg, "sec_local")}</span>
-                    <button type="button" class="test" onclick="runTestFolder()">{get_t(cfg, "btn_test_path")}</button>
-                </h2>
-                <div class="form-grid">
-                    <div class="form-group" style="grid-column: 1 / -1;">
-                        <label>{get_t(cfg, "lbl_paths")}</label>
-                        <input type="text" id="cfg_paths" name="local_media_paths" value="{cfg.get('local_media_paths', '/media')}">
-                        <small>{get_t(cfg, "sub_paths")}</small>
-                        <div id="res_folder" class="test-result"></div>
-                    </div>
-                    <div class="checkbox-group" style="grid-column: 1 / -1;">
-                        <input type="checkbox" id="local_scan_enabled" name="local_scan_enabled" {'checked' if cfg.get('local_scan_enabled', True) else ''}>
-                        <label for="local_scan_enabled">{get_t(cfg, "lbl_local_scan")}</label>
-                    </div>
-                </div>
-            </div>
-
             <div class="card">
                 <h2>
                     <span>{get_t(cfg, "sec_servers")}</span>
@@ -2275,28 +2058,7 @@ def get_settings_page():
                 }}
             }}
 
-            async function runTestFolder() {{
-                const resEl = document.getElementById('res_folder');
-                resEl.className = 'test-result';
-                resEl.style.display = 'block';
-                resEl.innerText = 'Testing container media path...';
-                
-                const paths = document.getElementById('cfg_paths').value;
 
-                try {{
-                    const resp = await fetch('/api/test-folder', {{
-                        method: 'POST',
-                        headers: {{ 'Content-Type': 'application/json' }},
-                        body: JSON.stringify({{ paths: paths }})
-                    }});
-                    const data = await resp.json();
-                    resEl.className = 'test-result ' + (data.ok ? 'ok' : 'err');
-                    resEl.innerText = data.msg;
-                }} catch (e) {{
-                    resEl.className = 'test-result err';
-                    resEl.innerText = '✕ Request failed: ' + e;
-                }}
-            }}
         </script>
     </body>
     </html>
@@ -2305,8 +2067,6 @@ def get_settings_page():
 
 @app.post("/settings")
 def update_settings(
-    local_media_paths: str = Form("/media"),
-    local_scan_enabled: Optional[str] = Form(None),
     jellyfin_url: str = Form(""),
     jellyfin_api_key: str = Form(""),
     plex_url: str = Form(""),
@@ -2318,8 +2078,6 @@ def update_settings(
     scan_interval_hours: int = Form(12)
 ):
     cfg = load_config()
-    cfg["local_media_paths"] = local_media_paths.strip()
-    cfg["local_scan_enabled"] = bool(local_scan_enabled)
     cfg["jellyfin_url"] = clean_url_input(jellyfin_url)
     cfg["jellyfin_api_key"] = jellyfin_api_key.strip()
     cfg["plex_url"] = clean_url_input(plex_url)
@@ -2424,7 +2182,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
             </td>
             <td>
                 <strong>{it['title']}</strong>{orig_hint} <small>({it.get('year') or '-'})</small><br>
-                <span class="meta">{it.get('source', 'Local')} • <code>{it.get('dir') or it.get('path', '')}</code></span>
+                <span class="meta">{it.get('source', 'Jellyfin')} • <code>{it.get('dir') or it.get('path', '')}</code></span>
                 {st_hint}
             </td>
             <td>
@@ -2484,22 +2242,35 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
         <title>Theme Fetcher</title>
         <style>
             :root {{
-                --bg: #121417;
-                --card-bg: #181b20;
-                --border: #262a32;
-                --text: #e4e6eb;
-                --text-muted: #9aa0a6;
-                --primary: #2b7de9;
-                --primary-hover: #1b66c9;
-                --danger: #c93b3b;
-                --success: #28a745;
-                --success-bg: #1d4d32;
-                --success-text: #5ce69a;
-                --miss-bg: #4d2323;
-                --miss-text: #ff7b7b;
+                --bg: #0b0d11;
+                --card-bg: rgba(20, 24, 31, 0.85);
+                --card-hover: rgba(28, 33, 43, 0.92);
+                --border: rgba(255, 255, 255, 0.08);
+                --text: #f0f2f5;
+                --text-muted: #9ba3af;
+                --primary: #3b82f6;
+                --primary-hover: #2563eb;
+                --danger: #ef4444;
+                --danger-hover: #dc2626;
+                --success: #10b981;
+                --success-bg: rgba(16, 185, 129, 0.18);
+                --success-text: #34d399;
+                --miss-bg: rgba(239, 68, 68, 0.18);
+                --miss-text: #f87171;
             }}
             * {{ box-sizing: border-box; }}
-            body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 20px; }}
+            body {{
+                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+                background:
+                    linear-gradient(180deg, rgba(11, 13, 17, 0.82) 0%, rgba(11, 13, 17, 0.92) 40%, rgba(11, 13, 17, 0.98) 100%),
+                    radial-gradient(ellipse at 50% 0%, rgba(59, 130, 246, 0.15) 0%, transparent 70%),
+                    url('https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?q=80&w=2070&auto=format&fit=crop') center top / cover no-repeat fixed;
+                background-color: var(--bg);
+                color: var(--text);
+                margin: 0;
+                padding: 24px;
+                min-height: 100vh;
+            }}
             .header {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 14px; }}
             h1 {{ margin: 0; font-size: 1.6rem; letter-spacing: -0.5px; display: flex; align-items: center; gap: 8px; }}
             .stats {{ color: var(--text-muted); font-size: 0.95rem; margin-top: 4px; }}
@@ -2514,9 +2285,10 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
             .btn-sm {{ padding: 4px 8px; font-size: 0.8rem; border-radius: 4px; }}
             input[type="text"], input[type="number"], select {{ background: #1e2126; border: 1px solid #343840; color: #fff; padding: 7px 10px; border-radius: 6px; font-size: 0.85rem; }}
             input[type="text"]:focus, select:focus {{ outline: none; border-color: var(--primary); }}
-            table {{ width: 100%; border-collapse: collapse; background: var(--card-bg); border-radius: 8px; overflow: hidden; margin-top: 10px; }}
-            th, td {{ padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }}
-            th {{ background: #1f2329; font-size: 0.8rem; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.5px; }}
+            table {{ width: 100%; border-collapse: collapse; background: var(--card-bg); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; margin-top: 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.4); }}
+            th, td {{ padding: 9px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }}
+            th {{ background: rgba(15, 18, 24, 0.88); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); font-size: 0.8rem; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.5px; }}
+            tr:hover td {{ background: var(--card-hover); }}
             .meta {{ font-size: 0.75rem; color: #8b929a; }}
             .badge {{ padding: 3px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; display:inline-block; }}
             .badge.ok {{ background: var(--success-bg); color: var(--success-text); }}
@@ -2526,7 +2298,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
             .banner {{ background: #1d4d32; color: #5ce69a; padding: 10px 16px; border-radius: 6px; margin-bottom: 16px; font-weight: 500; }}
             
             /* PROGRESS & QUEUE CARD */
-            .progress-card {{ background: var(--card-bg); border: 1px solid #344256; border-radius: 8px; padding: 16px; margin-bottom: 18px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); }}
+            .progress-card {{ background: var(--card-bg); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid var(--border); border-radius: 10px; padding: 18px; margin-bottom: 18px; box-shadow: 0 8px 24px rgba(0,0,0,0.35); }}
             .progress-bar-bg {{ background: #262a32; height: 14px; border-radius: 7px; overflow: hidden; margin: 10px 0; }}
             .progress-bar-fill {{ background: #28a745; height: 100%; width: 0%; transition: width 0.3s ease; }}
             .queue-box {{ background: #131519; border: 1px solid #232730; border-radius: 6px; padding: 10px; margin-top: 12px; font-size: 0.85rem; }}
@@ -2547,7 +2319,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
 
             /* MODAL DIALOG */
             .modal-backdrop {{ position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.75); display: none; align-items: center; justify-content: center; z-index: 1000; }}
-            .modal {{ background: var(--card-bg); border: 1px solid #343b47; border-radius: 10px; width: 92%; max-width: 680px; padding: 22px; box-shadow: 0 10px 25px rgba(0,0,0,0.6); max-height: 90vh; overflow-y: auto; }}
+            .modal {{ background: rgba(18, 22, 29, 0.94); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 12px; width: 92%; max-width: 680px; padding: 24px; box-shadow: 0 16px 40px rgba(0,0,0,0.6); max-height: 90vh; overflow-y: auto; }}
             .modal h2 {{ margin-top: 0; font-size: 1.2rem; border-bottom: 1px solid var(--border); padding-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }}
             .modal-close {{ background: transparent; color: var(--text-muted); border: none; font-size: 1.4rem; cursor: pointer; padding: 0 4px; }}
             .modal-close:hover {{ color: #fff; }}
@@ -2557,7 +2329,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v27</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v29</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -2719,8 +2491,16 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                     audio.volume = 0.5;
                     document.querySelectorAll('audio').forEach(a => {{ if (a !== audio) a.pause(); }});
                     document.querySelectorAll('[id^="btn_play_"]').forEach(b => {{ b.innerText = '▶'; }});
-                    audio.play();
-                    if (btn) btn.innerText = '⏸';
+                    if (btn) btn.innerText = '⏳';
+                    audio.play().then(() => {{
+                        if (btn) btn.innerText = '⏸';
+                    }}).catch(e => {{
+                        console.error('Audio Play Error:', e);
+                        if (btn) {{
+                            btn.innerText = '⚠️';
+                            btn.title = 'Audio-Stream nicht verfügbar. Klicke rechts auf "Auf YouTube öffnen" oder wähle einen anderen Treffer!';
+                        }}
+                    }});
                 }} else {{
                     audio.pause();
                     if (btn) btn.innerText = '▶';
@@ -2792,10 +2572,10 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 currentModalItemId = itemId;
                 const modal = document.getElementById('themeModal');
                 const row = document.getElementById('row_' + itemId);
-                const titleStr = row ? row.querySelector('strong').innerText : 'Titel';
+                const titleStr = row ? row.querySelector('strong').innerText.trim() : 'Titel';
 
-                document.getElementById('themeModalTitle').innerText = '{get_t(cfg, "btn_select")}: ' + titleStr;
-                document.getElementById('themeSearchInput').value = '';
+                document.getElementById('themeModalTitle').innerText = titleStr;
+                document.getElementById('themeSearchInput').value = titleStr;
                 modal.style.display = 'flex';
 
                 await fetchCandidates();
