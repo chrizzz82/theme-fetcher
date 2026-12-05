@@ -28,6 +28,32 @@ STATE_FILE = DATA_DIR / "state.json"
 
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 COLLECTIONS_DIR.mkdir(parents=True, exist_ok=True)
+
+VIDEO_EXTS = {".mkv", ".mp4", ".avi", ".ts", ".mov", ".m4v", ".iso", ".wmv", ".webm", ".flv"}
+
+def clean_key(s: str) -> str:
+    """Entfernt Punkte, Striche, Sonderzeichen für fehlertolerantes Mount-Matching"""
+    return re.sub(r"[^a-zA-Z0-9]", "", str(s)).lower()
+
+
+def get_container_media_mounts() -> List[Path]:
+    """Findet dynamisch alle Medien-Mounts im Container (/media, /filme, /serien, /oldmovies etc.)"""
+    system_dirs = {
+        "proc", "sys", "dev", "etc", "usr", "lib", "lib64", "bin", "sbin",
+        "root", "run", "tmp", "boot", "var", "opt", "app", "workspace"
+    }
+    mounts = []
+    for m in (Path("/media"), Path("/data")):
+        if m.exists() and m.is_dir():
+            mounts.append(m)
+    try:
+        for entry in Path("/").iterdir():
+            if entry.is_dir() and entry.name.lower() not in system_dirs and not entry.name.startswith("."):
+                if entry not in mounts:
+                    mounts.append(entry)
+    except Exception:
+        pass
+    return mounts
 LOCAL_THEMES_DIR.mkdir(parents=True, exist_ok=True)
 
 DEFAULT_CONFIG = {
@@ -399,11 +425,16 @@ def find_local_cover_image(d: Union[Path, str], title: str = "", raw_path_str: s
     """Tolerante Cover-Erkennung: Prüft Verzeichnis, Dateinamen des Films und typische Plakat-Muster direkt auf der Festplatte"""
     img_exts = {".jpg", ".jpeg", ".png", ".webp"}
 
-    # 1. Prüfe zuerst direkt neben der Videodatei (z. B. Inception-poster.jpg, Inception.jpg, folder.jpg)
+    # 1. Prüfe zuerst direkt neben der Videodatei oder im Filmordner
     if raw_path_str:
         try:
             rp = resolve_media_path(raw_path_str)
-            base_dir = rp.parent if (rp.is_file() or rp.suffix) else rp
+            # WICHTIG: Nur wenn rp eine echte Videodatei ist, nimm rp.parent! Punkt-Ordner wie .x264-RED bleiben das Verzeichnis!
+            if rp.is_file() or rp.suffix.lower() in VIDEO_EXTS:
+                base_dir = rp.parent
+            else:
+                base_dir = rp
+
             if not base_dir.exists():
                 base_dir = resolve_media_path(str(base_dir))
 
@@ -495,7 +526,7 @@ def find_local_cover_image(d: Union[Path, str], title: str = "", raw_path_str: s
 
 
 def resolve_media_path(raw_path_str: str) -> Path:
-    """Multi-disk path mapping: Resolves media paths across container mounts"""
+    """Multi-disk path mapping: Löst Jellyfin/Plex-Pfade tolerant über alle Container-Mounts (/media, /filme, /serien, /oldmovies etc.) auf"""
     raw_str = raw_path_str.replace("\\", "/")
     p = Path(raw_str)
     if p.exists():
@@ -505,39 +536,58 @@ def resolve_media_path(raw_path_str: str) -> Path:
     if not parts:
         return Path("/media")
 
-    media_base = Path("/media")
-    cand_media = media_base.joinpath(*parts)
-    if cand_media.exists() or cand_media.parent.exists():
-        return cand_media
+    mounts = get_container_media_mounts()
+    # Kandidaten-Teilfolgen: komplett, ohne 'media', ohne 'data', ohne 'srv'/'mnt'
+    cand_lists = [parts]
+    if parts and parts[0].lower() in ("media", "data", "mnt", "srv"):
+        cand_lists.append(parts[1:])
+    if len(parts) > 2 and parts[0].lower() in ("srv", "mnt"):
+        cand_lists.append(parts[2:])
 
-    if media_base.exists():
-        try:
-            for disk in media_base.iterdir():
-                if disk.is_dir():
-                    disk_cand = disk.joinpath(*parts)
-                    if disk_cand.exists() or disk_cand.parent.exists():
-                        return disk_cand
-                    if len(parts) > 1:
-                        disk_cand2 = disk.joinpath(*parts[1:])
-                        if disk_cand2.exists() or disk_cand2.parent.exists():
-                            return disk_cand2
-        except Exception:
-            pass
+    for plist in cand_lists:
+        if not plist:
+            continue
+        first_norm = clean_key(plist[0])
+        for m in mounts:
+            m_norm = clean_key(m.name)
+            # Direkter Mount-Match (z.B. Pfadsegment 'old.movies' passt perfekt auf Mount '/oldmovies')
+            if first_norm == m_norm:
+                cand = m.joinpath(*plist[1:])
+                if cand.exists() or cand.parent.exists():
+                    return cand
 
+            # Mount hat passendes Unterverzeichnis (z.B. /media/old.movies oder /media/Old.Movies)
+            if m.exists() and m.is_dir():
+                cand = m.joinpath(*plist)
+                if cand.exists() or cand.parent.exists():
+                    return cand
+                try:
+                    for sub in m.iterdir():
+                        if sub.is_dir() and clean_key(sub.name) == first_norm:
+                            cand = sub.joinpath(*plist[1:])
+                            if cand.exists() or cand.parent.exists():
+                                return cand
+                except Exception:
+                    pass
+
+    # Tolerante Suche nach Ordnernamen in allen Mounts
     target_name = parts[-1].lower()
     target_slug = slugify(parts[-1])
-    if media_base.exists():
-        try:
-            for root, dirs, _ in os.walk(media_base):
-                for d in dirs:
-                    if d.lower() == target_name or slugify(d) == target_slug:
-                        return Path(root) / d
-                if len(Path(root).relative_to(media_base).parts) >= 4:
-                    dirs.clear()
-        except Exception:
-            pass
+    for m in mounts:
+        if m.exists() and m.is_dir():
+            try:
+                for root, dirs, _ in os.walk(m):
+                    for d in dirs:
+                        if d.lower() == target_name or slugify(d) == target_slug:
+                            return Path(root) / d
+                    if len(Path(root).relative_to(m).parts) >= 4:
+                        dirs.clear()
+            except Exception:
+                pass
 
-    return cand_media
+    # Fallback
+    cand_parts = parts[1:] if (parts and parts[0].lower() == "media") else parts
+    return Path("/media").joinpath(*cand_parts)
 
 
 def get_jellyfin_headers(api_key: str) -> dict:
@@ -545,7 +595,7 @@ def get_jellyfin_headers(api_key: str) -> dict:
     return {
         "X-Emby-Token": clean_key,
         "X-MediaBrowser-Token": clean_key,
-        "Authorization": f'MediaBrowser Token="{clean_key}", Client="ThemeFetcher", Device="MediaServer", DeviceId="theme-fetcher-app", Version="2.6.0"',
+        "Authorization": f'MediaBrowser Token="{clean_key}", Client="ThemeFetcher", Device="MediaServer", DeviceId="theme-fetcher-app", Version="2.7.0"',
         "Accept": "application/json"
     }
 
@@ -691,27 +741,27 @@ def check_item_theme(it: dict, existing: Optional[dict] = None, cfg: Optional[di
             it["dir"] = d_str
             return True, d_str, theme_file
 
-    # Recursive search in /media mount for matching folder name
+    # Rekursive Suche über ALLE Container-Mounts nach dem Filmtitel-Ordner
     title_raw = it.get("title", "").strip().lower()
     title_slug = slugify(title_raw)
-    media_base = Path("/media")
-    if media_base.exists() and len(title_slug) >= 2:
-        try:
-            for root, dirs, _ in os.walk(media_base):
-                for d in dirs:
-                    d_lower = d.lower()
-                    d_slug = slugify(d)
-                    if d_lower == title_raw or d_slug == title_slug or (len(title_slug) > 4 and (title_slug in d_slug or d_slug in title_slug)):
-                        cand_dir = Path(root) / d
-                        theme_file = find_theme_file_in_dir(cand_dir)
-                        if theme_file:
+    for mount in get_container_media_mounts():
+        if mount.exists() and len(title_slug) >= 2:
+            try:
+                for root, dirs, _ in os.walk(mount):
+                    for d in dirs:
+                        d_lower = d.lower()
+                        d_slug = slugify(d)
+                        if d_lower == title_raw or d_slug == title_slug or (len(title_slug) > 4 and (title_slug in d_slug or d_slug in title_slug)):
+                            cand_dir = Path(root) / d
+                            theme_file = find_theme_file_in_dir(cand_dir)
+                            if theme_file:
+                                it["dir"] = str(cand_dir)
+                                return True, str(cand_dir), theme_file
                             it["dir"] = str(cand_dir)
-                            return True, str(cand_dir), theme_file
-                        it["dir"] = str(cand_dir)
-                if len(Path(root).relative_to(media_base).parts) >= 4:
-                    dirs.clear()
-        except Exception:
-            pass
+                    if len(Path(root).relative_to(mount).parts) >= 4:
+                        dirs.clear()
+            except Exception:
+                pass
 
     # Doppelter Boden: Prüfe direkt über Jellyfin API
     if cfg and it.get("source") == "Jellyfin" and it.get("jf_raw_id") and cfg.get("jellyfin_url"):
@@ -1078,7 +1128,15 @@ def fetch_jellyfin_items(url: str, api_key: str, filter_type: Optional[str] = No
                 continue
 
             resolved = resolve_media_path(raw_path)
-            target_dir = resolved.parent if item_type == "Movie" else resolved
+            # WICHTIG: Wenn der Pfad ein Ordner ist (z.B. Catch.Me.If.You.Can.2002...), nimm resolved direkt!
+            # Nur wenn der Pfad auf eine tatsächliche Videodatei (.mkv/.mp4) zeigt, nimm resolved.parent!
+            if item_type == "Movie":
+                if resolved.is_file() or resolved.suffix.lower() in VIDEO_EXTS or raw_path.lower().endswith(tuple(VIDEO_EXTS)):
+                    target_dir = resolved.parent
+                else:
+                    target_dir = resolved
+            else:
+                target_dir = resolved
             itype = "Serie" if item_type == "Series" else "Film"
 
             if filter_type and itype != filter_type:
@@ -1143,7 +1201,13 @@ def fetch_plex_items(url: str, token: str, filter_type: Optional[str] = None) ->
                     continue
 
                 resolved = resolve_media_path(file_path)
-                p = resolved.parent if vtype == "Film" else resolved
+                if vtype == "Film":
+                    if resolved.is_file() or resolved.suffix.lower() in VIDEO_EXTS or file_path.lower().endswith(tuple(VIDEO_EXTS)):
+                        p = resolved.parent
+                    else:
+                        p = resolved
+                else:
+                    p = resolved
 
                 results.append({
                     "id": f"plex_{rkey}",
@@ -1712,7 +1776,7 @@ def get_poster(item_id: str):
 
         img_headers = {
             "X-Emby-Token": api_key,
-            "Authorization": f'MediaBrowser Token="{api_key}", Client="ThemeFetcher", Device="MediaServer", DeviceId="theme-fetcher-app", Version="2.6.0"'
+            "Authorization": f'MediaBrowser Token="{api_key}", Client="ThemeFetcher", Device="MediaServer", DeviceId="theme-fetcher-app", Version="2.7.0"'
         }
 
         for img_type in ("Primary", "Thumb", "Backdrop"):
@@ -2066,7 +2130,7 @@ def get_settings_page():
         <div class="nav-back">
             <a href="/">{get_t(cfg, "back_to_lib")}</a>
         </div>
-        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v26</span></h1>
+        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v27</span></h1>
 
         <form method="post" action="/settings">
             <div class="card">
@@ -2493,7 +2557,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v26</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v27</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
