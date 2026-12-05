@@ -103,14 +103,14 @@ DEFAULT_CONFIG = {
 }
 
 EXCLUDE_KEYWORDS = [
-    "scene", "szene", "clip", "movieclip", "movie clip", "dialog", "dialogue",
-    "teaser", "trailer", "ausschnitt", "interview", "making of", "featurette",
-    "reaction", "reaktion", "review", "kritik", "talk", "hörspiel", "ganzer film",
-    "full movie", "parody", "parodie", "gameplay", "walkthrough", "1 hour",
-    "10 hours", "loop", "tutorial", "piano", "klavier", "guitar", "gitarre",
-    "karaoke", "bass boosted", "nightcore", "slowed", "reverb", "8d audio",
+    "scene", "szene", "clip", "movieclip", "movie clip", "dialog", "dialogue", "gelaber",
+    "teaser", "trailer", "ausschnitt", "interview", "making of", "featurette", "behind the scenes",
+    "reaction", "reaktion", "review", "kritik", "talk", "hörspiel", "ganzer film", "full movie",
+    "parody", "parodie", "gameplay", "walkthrough", "1 hour", "10 hours", "loop", "tutorial",
+    "piano", "klavier", "guitar", "gitarre", "cover version", "guitar cover", "piano cover",
+    "karaoke", "bass boosted", "nightcore", "slowed", "reverb", "8d audio", "remix",
     "extended", "compilation", "suite", "blooper", "deleted scene", "fight scene",
-    "ending scene", "death scene"
+    "ending scene", "death scene", "final scene", "opening scene", "unboxing", "review"
 ]
 
 THEME_REGEX = re.compile(r".*themes?.*\.(mp3|m4a|flac|ogg|wav|aac|opus)$", re.IGNORECASE)
@@ -623,7 +623,7 @@ def get_jellyfin_headers(api_key: str) -> dict:
     return {
         "X-Emby-Token": clean_key,
         "X-MediaBrowser-Token": clean_key,
-        "Authorization": f'MediaBrowser Token="{clean_key}", Client="ThemeFetcher", Device="MediaServer", DeviceId="theme-fetcher-app", Version="2.9.0"',
+        "Authorization": f'MediaBrowser Token="{clean_key}", Client="ThemeFetcher", Device="MediaServer", DeviceId="theme-fetcher-app", Version="3.0.0"',
         "Accept": "application/json"
     }
 
@@ -1046,36 +1046,32 @@ def build_search_queries(item: dict) -> List[str]:
         queries.append(direct_url)
 
     if composer and exact_song:
-        queries.append(f"ytsearch8:{composer} {exact_song} {title} Official Soundtrack")
-        queries.append(f"ytsearch6:{composer} {exact_song} Official Audio")
+        queries.append(f"ytsearch10:{composer} {exact_song} {title} Official Soundtrack")
+        queries.append(f"ytsearch8:{composer} {exact_song} Official Audio")
     elif composer:
-        queries.append(f"ytsearch8:{composer} {title} Soundtrack Main Theme")
-        queries.append(f"ytsearch6:{composer} {orig or title} Score")
+        queries.append(f"ytsearch10:{composer} {title} Official Soundtrack Score")
+        queries.append(f"ytsearch8:{composer} {orig or title} Main Theme Score")
     elif exact_song:
-        queries.append(f"ytsearch8:{title} {exact_song} Soundtrack Theme")
+        queries.append(f"ytsearch10:{title} {exact_song} Soundtrack")
 
     if itype == "Serie":
-        queries.append(f"ytsearch8:{title} Opening Theme Song Soundtrack")
-        queries.append(f"ytsearch6:{title} Titelmelodie Instrumental")
+        queries.append(f"ytsearch10:{title} Opening Theme Song Official")
+        queries.append(f"ytsearch8:{title} Intro Titelmelodie Soundtrack")
         if orig and orig.lower() != title.lower():
-            queries.append(f"ytsearch8:{orig} TV Theme Song Audio")
-            queries.append(f"ytsearch6:{orig} Opening Credits Soundtrack")
+            queries.append(f"ytsearch10:{orig} TV Theme Song Official")
     elif itype == "Collection":
-        queries.append(f"ytsearch8:{title} Soundtrack Main Theme")
         clean_col = re.sub(r"\b(collection|reihe|sammlung|filmreihe)\b", "", title, flags=re.IGNORECASE).strip()
-        if clean_col and clean_col.lower() != title.lower():
-            queries.append(f"ytsearch8:{clean_col} Main Theme Soundtrack")
+        queries.append(f"ytsearch10:{clean_col or title} Main Theme Soundtrack Score")
         if orig and orig.lower() != title.lower():
             queries.append(f"ytsearch8:{orig} Main Theme Score")
     else:
+        # Filme: Strikt nach Score / Official Soundtrack suchen, um Filmszenen und Gelaber zu blocken
         if orig and orig.lower() != title.lower():
-            queries.append(f"ytsearch8:{orig} {year or ''} Soundtrack Main Title".strip())
-            queries.append(f"ytsearch6:{orig} Official Audio Theme")
-        queries.append(f"ytsearch8:{title} {year or ''} Soundtrack Main Title".strip())
-        queries.append(f"ytsearch6:{title} Titelmusik Instrumental")
+            queries.append(f"ytsearch10:{orig} {year or ''} Official Soundtrack Score")
+            queries.append(f"ytsearch8:{orig} Main Title Score")
+        queries.append(f"ytsearch10:{title} {year or ''} Official Soundtrack Score")
+        queries.append(f"ytsearch8:{title} Titelmusik Score")
 
-    base_name = orig if orig else title
-    queries.append(f"scsearch6:{base_name} Main Theme Soundtrack")
     return queries
 
 
@@ -1206,7 +1202,7 @@ def search_and_download(item: dict, custom_query_or_url: Optional[str] = None, c
     else:
         scan_progress["item_status"][item_id] = {"status": "searching", "percent": 20, "step": "Searching soundtrack..."}
         search_list = (
-            [f"ytsearch8:{custom_query_or_url}", f"scsearch6:{custom_query_or_url}"]
+            [f"ytsearch8:{custom_query_or_url}"]
             if custom_query_or_url
             else build_search_queries(item)
         )
@@ -1557,7 +1553,7 @@ def get_poster(item_id: str):
 
         img_headers = {
             "X-Emby-Token": api_key,
-            "Authorization": f'MediaBrowser Token="{api_key}", Client="ThemeFetcher", Device="MediaServer", DeviceId="theme-fetcher-app", Version="2.9.0"'
+            "Authorization": f'MediaBrowser Token="{api_key}", Client="ThemeFetcher", Device="MediaServer", DeviceId="theme-fetcher-app", Version="3.0.0"'
         }
 
         for img_type in ("Primary", "Thumb", "Backdrop"):
@@ -1620,30 +1616,43 @@ def stream_audio(item_id: str):
 
 @app.get("/api/candidate-stream")
 def candidate_stream(v: str):
-    """Extrahiert direkte Audio-Stream-URL via yt-dlp für schnelles Vorhören ohne Download"""
+    """Extrahiert direkte Audio-Stream-URL via yt-dlp für stabiles Vorhören im Browser"""
     v = (v or "").strip()
     if not v:
         raise HTTPException(status_code=400, detail="Keine Video-ID angegeben")
 
     target = v if v.startswith("http") else f"https://www.youtube.com/watch?v={v}"
+    
+    # Reine YouTube-Extraktion mit Android-Client (verhindert 403-Forbidden bei direkten MP4/M4A Streams)
+    cmd = [
+        "yt-dlp",
+        "-g",
+        "-f",
+        "140/ba/b",
+        "--no-warnings",
+        "--no-check-certificates",
+        "--extractor-args",
+        "youtube:player_client=android,web_safari",
+        target
+    ]
     try:
-        cmd = [
-            "yt-dlp",
-            "-g",
-            "-f",
-            "ba/b",
-            "--no-warnings",
-            "--no-check-certificates",
-            "--extractor-args",
-            "youtube:player_client=android,web",
-            target
-        ]
-        res = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=12)
         if res.returncode == 0 and res.stdout.strip():
             direct_url = res.stdout.strip().splitlines()[0]
-            return RedirectResponse(direct_url)
+            return RedirectResponse(direct_url, status_code=307)
     except Exception as e:
-        print(f"[Candidate Stream Fehler bei {target}] {e}")
+        print(f"[Candidate Stream Fehler 1 bei {target}] {e}")
+
+    # Fallback: Schneller generischer Audio-Stream
+    try:
+        cmd_fallback = ["yt-dlp", "-g", "-f", "ba", target]
+        res_fb = subprocess.run(cmd_fallback, capture_output=True, text=True, timeout=8)
+        if res_fb.returncode == 0 and res_fb.stdout.strip():
+            direct_url = res_fb.stdout.strip().splitlines()[0]
+            return RedirectResponse(direct_url, status_code=307)
+    except Exception as e:
+        print(f"[Candidate Stream Fehler 2 bei {target}] {e}")
+
     raise HTTPException(status_code=404, detail="Audio-Stream konnte nicht geladen werden")
 
 
@@ -1663,7 +1672,7 @@ def api_theme_candidates(item_id: str, q: Optional[str] = None):
     st_info = discover_soundtrack_info(item)
 
     if q and q.strip():
-        search_exprs = [f"ytsearch8:{q.strip()}", f"scsearch5:{q.strip()}"]
+        search_exprs = [f"ytsearch10:{q.strip()} Soundtrack Score", f"ytsearch8:{q.strip()} Official Theme"]
     else:
         search_exprs = build_search_queries(item)
 
@@ -1883,11 +1892,11 @@ def get_settings_page():
         <title>{get_t(cfg, "settings_title")} • Theme Fetcher</title>
         <style>
             :root {{
-                --bg: #0b0d11;
-                --card-bg: rgba(20, 24, 31, 0.85);
-                --border: rgba(255, 255, 255, 0.08);
-                --text: #f0f2f5;
-                --text-muted: #9ba3af;
+                --bg: #07090e;
+                --card-bg: rgba(13, 17, 24, 0.65);
+                --border: rgba(255, 255, 255, 0.12);
+                --text: #f5f7fa;
+                --text-muted: #a2acba;
                 --primary: #3b82f6;
                 --primary-hover: #2563eb;
                 --success: #10b981;
@@ -1897,9 +1906,9 @@ def get_settings_page():
             body {{
                 font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
                 background:
-                    linear-gradient(180deg, rgba(11, 13, 17, 0.85) 0%, rgba(11, 13, 17, 0.94) 100%),
-                    radial-gradient(ellipse at 50% 0%, rgba(59, 130, 246, 0.15) 0%, transparent 70%),
-                    url('https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?q=80&w=2070&auto=format&fit=crop') center top / cover no-repeat fixed;
+                    radial-gradient(circle at 50% 10%, rgba(59, 130, 246, 0.18) 0%, transparent 60%),
+                    linear-gradient(180deg, rgba(7, 9, 14, 0.50) 0%, rgba(7, 9, 14, 0.78) 100%),
+                    url('https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?q=80&w=2070&auto=format&fit=crop') center center / cover no-repeat fixed;
                 background-color: var(--bg);
                 color: var(--text);
                 margin: 0 auto;
@@ -1932,7 +1941,7 @@ def get_settings_page():
         <div class="nav-back">
             <a href="/">{get_t(cfg, "back_to_lib")}</a>
         </div>
-        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v29</span></h1>
+        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v30</span></h1>
 
         <form method="post" action="/settings">
             <div class="card">
@@ -2242,29 +2251,29 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
         <title>Theme Fetcher</title>
         <style>
             :root {{
-                --bg: #0b0d11;
-                --card-bg: rgba(20, 24, 31, 0.85);
-                --card-hover: rgba(28, 33, 43, 0.92);
-                --border: rgba(255, 255, 255, 0.08);
-                --text: #f0f2f5;
-                --text-muted: #9ba3af;
+                --bg: #07090e;
+                --card-bg: rgba(13, 17, 24, 0.62);
+                --card-hover: rgba(24, 32, 46, 0.78);
+                --border: rgba(255, 255, 255, 0.12);
+                --text: #f5f7fa;
+                --text-muted: #a2acba;
                 --primary: #3b82f6;
                 --primary-hover: #2563eb;
                 --danger: #ef4444;
                 --danger-hover: #dc2626;
                 --success: #10b981;
-                --success-bg: rgba(16, 185, 129, 0.18);
+                --success-bg: rgba(16, 185, 129, 0.22);
                 --success-text: #34d399;
-                --miss-bg: rgba(239, 68, 68, 0.18);
+                --miss-bg: rgba(239, 68, 68, 0.22);
                 --miss-text: #f87171;
             }}
             * {{ box-sizing: border-box; }}
             body {{
                 font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
                 background:
-                    linear-gradient(180deg, rgba(11, 13, 17, 0.82) 0%, rgba(11, 13, 17, 0.92) 40%, rgba(11, 13, 17, 0.98) 100%),
-                    radial-gradient(ellipse at 50% 0%, rgba(59, 130, 246, 0.15) 0%, transparent 70%),
-                    url('https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?q=80&w=2070&auto=format&fit=crop') center top / cover no-repeat fixed;
+                    radial-gradient(circle at 50% 10%, rgba(59, 130, 246, 0.18) 0%, transparent 60%),
+                    linear-gradient(180deg, rgba(7, 9, 14, 0.45) 0%, rgba(7, 9, 14, 0.72) 40%, rgba(7, 9, 14, 0.88) 100%),
+                    url('https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?q=80&w=2070&auto=format&fit=crop') center center / cover no-repeat fixed;
                 background-color: var(--bg);
                 color: var(--text);
                 margin: 0;
@@ -2285,9 +2294,9 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
             .btn-sm {{ padding: 4px 8px; font-size: 0.8rem; border-radius: 4px; }}
             input[type="text"], input[type="number"], select {{ background: #1e2126; border: 1px solid #343840; color: #fff; padding: 7px 10px; border-radius: 6px; font-size: 0.85rem; }}
             input[type="text"]:focus, select:focus {{ outline: none; border-color: var(--primary); }}
-            table {{ width: 100%; border-collapse: collapse; background: var(--card-bg); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; margin-top: 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.4); }}
-            th, td {{ padding: 9px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }}
-            th {{ background: rgba(15, 18, 24, 0.88); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); font-size: 0.8rem; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.5px; }}
+            table {{ width: 100%; border-collapse: collapse; background: var(--card-bg); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-top: 14px; box-shadow: 0 12px 36px rgba(0,0,0,0.55); }}
+            th, td {{ padding: 10px 14px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }}
+            th {{ background: rgba(10, 14, 20, 0.75); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); font-size: 0.8rem; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.5px; }}
             tr:hover td {{ background: var(--card-hover); }}
             .meta {{ font-size: 0.75rem; color: #8b929a; }}
             .badge {{ padding: 3px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; display:inline-block; }}
@@ -2329,7 +2338,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v29</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v30</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
