@@ -99,7 +99,8 @@ DEFAULT_CONFIG = {
     "audio_fade": True,
     "embed_cover": True,
     "auto_download": False,
-    "ui_language": "de"
+    "ui_language": "de",
+    "custom_bg_url": os.getenv("CUSTOM_BG_URL", "https://images.unsplash.com/photo-1536440136628-849c177e76a1?q=80&w=2025&auto=format&fit=crop")
 }
 
 EXCLUDE_KEYWORDS = [
@@ -211,6 +212,9 @@ LANG_PACK = {
         "sub_plex_url": "z. B. <code>192.168.1.50:32400</code>",
         "lbl_plex_token": "Plex Token (Optional)",
         "sub_plex_token": "X-Plex-Token",
+        "sec_appearance": "🎨 Erscheinungsbild & Hintergrund",
+        "lbl_bg_url": "Hintergrundbild URL (Wallpaper / Film-Collage)",
+        "sub_bg_url": "Trage hier deine Wunsch-URL oder ein lokales Bild ein (Standard: Vintage Cinema Collage ohne störende Logos).",
         "sec_audio": "⚡ Audio & Download",
         "lbl_min_dur": "Min. Titellänge (Sek.)",
         "sub_min_dur": "Filtert kurze Jingles heraus (Standard: 25s)",
@@ -623,7 +627,7 @@ def get_jellyfin_headers(api_key: str) -> dict:
     return {
         "X-Emby-Token": clean_key,
         "X-MediaBrowser-Token": clean_key,
-        "Authorization": f'MediaBrowser Token="{clean_key}", Client="ThemeFetcher", Device="MediaServer", DeviceId="theme-fetcher-app", Version="3.0.0"',
+        "Authorization": f'MediaBrowser Token="{clean_key}", Client="ThemeFetcher", Device="MediaServer", DeviceId="theme-fetcher-app", Version="3.1.0"',
         "Accept": "application/json"
     }
 
@@ -857,7 +861,7 @@ def fetch_jellyfin_items(url: str, api_key: str, filter_type: Optional[str] = No
         params = {
             "IncludeItemTypes": item_types,
             "Recursive": "true",
-            "Fields": "Path,ProductionYear,OriginalTitle,ImageTags,PrimaryImageAspectRatio,ProviderIds,Studios",
+            "Fields": "Path,ProductionYear,OriginalTitle,ImageTags,PrimaryImageAspectRatio,ProviderIds",
             "EnableTotalRecordCount": "true",
             "api_key": api_key.strip()
         }
@@ -882,12 +886,6 @@ def fetch_jellyfin_items(url: str, api_key: str, filter_type: Optional[str] = No
             imdb_id = p_ids.get("Imdb")
             tvdb_id = p_ids.get("Tvdb")
 
-            studios_list = item.get("Studios") or []
-            studio_name = ""
-            if studios_list and isinstance(studios_list, list):
-                s0 = studios_list[0]
-                studio_name = s0.get("Name", "") if isinstance(s0, dict) else str(s0)
-
             if item_type == "BoxSet":
                 if filter_type and filter_type != "Collection":
                     continue
@@ -905,8 +903,7 @@ def fetch_jellyfin_items(url: str, api_key: str, filter_type: Optional[str] = No
                     "has_poster": has_image,
                     "tmdb_id": tmdb_id,
                     "imdb_id": imdb_id,
-                    "tvdb_id": tvdb_id,
-                    "studio": studio_name
+                    "tvdb_id": tvdb_id
                 })
                 continue
 
@@ -942,8 +939,7 @@ def fetch_jellyfin_items(url: str, api_key: str, filter_type: Optional[str] = No
                 "has_poster": has_image,
                 "tmdb_id": tmdb_id,
                 "imdb_id": imdb_id,
-                "tvdb_id": tvdb_id,
-                "studio": studio_name
+                "tvdb_id": tvdb_id
             })
     except Exception as e:
         print(f"[Jellyfin Fetch Fehler] {e}")
@@ -1007,8 +1003,7 @@ def fetch_plex_items(url: str, token: str, filter_type: Optional[str] = None) ->
                     "year": video.get("year"),
                     "dir": str(p),
                     "raw_path": file_path,
-                    "has_poster": bool(thumb),
-                    "studio": m.get("studio") or ""
+                    "has_poster": bool(thumb)
                 })
 
             if not filter_type or filter_type == "Collection":
@@ -1044,7 +1039,6 @@ def build_search_queries(item: dict) -> List[str]:
     orig = (item.get("original_title") or "").strip()
     year = item.get("year")
     itype = item["type"]
-    studio = (item.get("studio") or "").strip()
     queries = []
 
     st_info = discover_soundtrack_info(item)
@@ -1075,13 +1069,7 @@ def build_search_queries(item: dict) -> List[str]:
         if orig and orig.lower() != title.lower():
             queries.append(f"ytsearch8:{orig} Main Theme Score")
     else:
-        # Filme: Strikt nach Score / Official Soundtrack + Studio/Label suchen
-        if studio:
-            queries.append(f"ytsearch10:{title} {studio} Official Soundtrack Score")
-            queries.append(f"ytsearch8:{title} {year or ''} {studio} Score")
-            if orig and orig.lower() != title.lower():
-                queries.append(f"ytsearch10:{orig} {studio} Official Soundtrack Score")
-
+        # Filme: Strikt nach Score / Official Soundtrack suchen, um Filmszenen und Gelaber zu blocken
         if orig and orig.lower() != title.lower():
             queries.append(f"ytsearch10:{orig} {year or ''} Official Soundtrack Score")
             queries.append(f"ytsearch8:{orig} Main Title Score")
@@ -1147,7 +1135,7 @@ def find_all_candidates(search_expr: str, blacklist: List[str], min_dur: int, ma
 def post_process_audio(input_file: Path, output_file: Path, duration: int, fade: bool = True):
     temp_processed = input_file.parent / f"processed_{input_file.name}"
     
-    af_filter = ["loudnorm=I=-16:TP=-1.5:LRA=11"]
+    af_filter = []
     if fade:
         af_filter.append("afade=t=in:ss=0:d=1.5")
         if duration and duration > 6:
@@ -1569,7 +1557,7 @@ def get_poster(item_id: str):
 
         img_headers = {
             "X-Emby-Token": api_key,
-            "Authorization": f'MediaBrowser Token="{api_key}", Client="ThemeFetcher", Device="MediaServer", DeviceId="theme-fetcher-app", Version="3.0.0"'
+            "Authorization": f'MediaBrowser Token="{api_key}", Client="ThemeFetcher", Device="MediaServer", DeviceId="theme-fetcher-app", Version="3.1.0"'
         }
 
         for img_type in ("Primary", "Thumb", "Backdrop"):
@@ -1899,6 +1887,7 @@ def set_language(lang: str = "en", tab: str = "movies", filter_status: str = "al
 @app.get("/settings", response_class=HTMLResponse)
 def get_settings_page():
     cfg = load_config()
+    bg_url = cfg.get("custom_bg_url") or "https://images.unsplash.com/photo-1536440136628-849c177e76a1?q=80&w=2025&auto=format&fit=crop"
     return f"""
     <!doctype html>
     <html lang="de">
@@ -1908,11 +1897,11 @@ def get_settings_page():
         <title>{get_t(cfg, "settings_title")} • Theme Fetcher</title>
         <style>
             :root {{
-                --bg: #05070a;
-                --card-bg: rgba(10, 14, 22, 0.45);
-                --border: rgba(255, 255, 255, 0.14);
-                --text: #ffffff;
-                --text-muted: #b0bac8;
+                --bg: #07090e;
+                --card-bg: rgba(13, 17, 24, 0.65);
+                --border: rgba(255, 255, 255, 0.12);
+                --text: #f5f7fa;
+                --text-muted: #a2acba;
                 --primary: #3b82f6;
                 --primary-hover: #2563eb;
                 --success: #10b981;
@@ -1922,8 +1911,8 @@ def get_settings_page():
             body {{
                 font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
                 background:
-                    linear-gradient(180deg, rgba(5, 7, 10, 0.32) 0%, rgba(5, 7, 10, 0.65) 100%),
-                    url('https://images.unsplash.com/photo-1574375927938-d5a98e8ffe85?q=80&w=2069&auto=format&fit=crop') center center / cover no-repeat fixed;
+                    linear-gradient(180deg, rgba(5, 7, 10, 0.35) 0%, rgba(5, 7, 10, 0.65) 100%),
+                    url('{bg_url}') center center / cover no-repeat fixed;
                 background-color: var(--bg);
                 color: var(--text);
                 margin: 0 auto;
@@ -1957,7 +1946,7 @@ def get_settings_page():
         <div class="nav-back">
             <a href="/">{get_t(cfg, "back_to_lib")}</a>
         </div>
-        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v30</span></h1>
+        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v31</span></h1>
 
         <form method="post" action="/settings">
             <div class="card">
@@ -1992,6 +1981,17 @@ def get_settings_page():
                         <small>{get_t(cfg, "sub_plex_token")}</small>
                     </div>
                     <div id="res_plex" class="test-result" style="grid-column: 1 / -1;"></div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2><span>{get_t(cfg, "sec_appearance")}</span></h2>
+                <div class="form-grid">
+                    <div class="form-group" style="grid-column: 1 / -1;">
+                        <label>{get_t(cfg, "lbl_bg_url")}</label>
+                        <input type="text" name="custom_bg_url" value="{cfg.get('custom_bg_url', 'https://images.unsplash.com/photo-1536440136628-849c177e76a1?q=80&w=2025&auto=format&fit=crop')}" placeholder="https://...">
+                        <small>{get_t(cfg, "sub_bg_url")}</small>
+                    </div>
                 </div>
             </div>
 
@@ -2096,6 +2096,7 @@ def update_settings(
     jellyfin_api_key: str = Form(""),
     plex_url: str = Form(""),
     plex_token: str = Form(""),
+    custom_bg_url: str = Form(""),
     min_duration_sec: int = Form(25),
     max_duration_sec: int = Form(270),
     audio_fade: Optional[str] = Form(None),
@@ -2107,6 +2108,8 @@ def update_settings(
     cfg["jellyfin_api_key"] = jellyfin_api_key.strip()
     cfg["plex_url"] = clean_url_input(plex_url)
     cfg["plex_token"] = plex_token.strip()
+    if custom_bg_url.strip():
+        cfg["custom_bg_url"] = custom_bg_url.strip()
     cfg["min_duration_sec"] = min_duration_sec
     cfg["max_duration_sec"] = max_duration_sec
     cfg["audio_fade"] = bool(audio_fade)
@@ -2121,6 +2124,7 @@ def update_settings(
 @app.get("/", response_class=HTMLResponse)
 def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings: str = ""):
     cfg = load_config()
+    bg_url = cfg.get("custom_bg_url") or "https://images.unsplash.com/photo-1536440136628-849c177e76a1?q=80&w=2025&auto=format&fit=crop"
     state = load_state()
     all_items = list(state["items"].values())
 
@@ -2268,11 +2272,11 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
         <style>
             :root {{
                 --bg: #05070a;
-                --card-bg: rgba(10, 14, 22, 0.38);
-                --card-hover: rgba(20, 28, 42, 0.60);
-                --border: rgba(255, 255, 255, 0.14);
+                --card-bg: rgba(10, 14, 22, 0.35);
+                --card-hover: rgba(20, 28, 42, 0.55);
+                --border: rgba(255, 255, 255, 0.12);
                 --text: #ffffff;
-                --text-muted: #b0bac8;
+                --text-muted: #b4bfce;
                 --primary: #3b82f6;
                 --primary-hover: #2563eb;
                 --danger: #ef4444;
@@ -2287,8 +2291,8 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
             body {{
                 font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
                 background:
-                    linear-gradient(180deg, rgba(5, 7, 10, 0.28) 0%, rgba(5, 7, 10, 0.45) 50%, rgba(5, 7, 10, 0.72) 100%),
-                    url('https://images.unsplash.com/photo-1574375927938-d5a98e8ffe85?q=80&w=2069&auto=format&fit=crop') center center / cover no-repeat fixed;
+                    linear-gradient(180deg, rgba(5, 7, 10, 0.25) 0%, rgba(5, 7, 10, 0.45) 50%, rgba(5, 7, 10, 0.70) 100%),
+                    url('{bg_url}') center center / cover no-repeat fixed;
                 background-color: var(--bg);
                 color: var(--text);
                 margin: 0;
@@ -2310,9 +2314,9 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
             .btn-sm {{ padding: 4px 8px; font-size: 0.8rem; border-radius: 4px; }}
             input[type="text"], input[type="number"], select {{ background: #1e2126; border: 1px solid #343840; color: #fff; padding: 7px 10px; border-radius: 6px; font-size: 0.85rem; }}
             input[type="text"]:focus, select:focus {{ outline: none; border-color: var(--primary); }}
-            table {{ width: 100%; border-collapse: collapse; background: var(--card-bg); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-top: 14px; box-shadow: 0 12px 40px rgba(0,0,0,0.6); }}
+            table {{ width: 100%; border-collapse: collapse; background: var(--card-bg); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-top: 14px; box-shadow: 0 12px 40px rgba(0,0,0,0.6); }}
             th, td {{ padding: 10px 14px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }}
-            th {{ background: rgba(10, 14, 20, 0.55); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); font-size: 0.8rem; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.5px; }}
+            th {{ background: rgba(10, 14, 20, 0.45); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); font-size: 0.8rem; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.5px; }}
             tr:hover td {{ background: var(--card-hover); }}
             .meta {{ font-size: 0.75rem; color: #8b929a; }}
             .badge {{ padding: 3px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; display:inline-block; }}
@@ -2354,7 +2358,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v30</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v31</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
