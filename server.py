@@ -857,7 +857,7 @@ def fetch_jellyfin_items(url: str, api_key: str, filter_type: Optional[str] = No
         params = {
             "IncludeItemTypes": item_types,
             "Recursive": "true",
-            "Fields": "Path,ProductionYear,OriginalTitle,ImageTags,PrimaryImageAspectRatio,ProviderIds",
+            "Fields": "Path,ProductionYear,OriginalTitle,ImageTags,PrimaryImageAspectRatio,ProviderIds,Studios",
             "EnableTotalRecordCount": "true",
             "api_key": api_key.strip()
         }
@@ -882,6 +882,12 @@ def fetch_jellyfin_items(url: str, api_key: str, filter_type: Optional[str] = No
             imdb_id = p_ids.get("Imdb")
             tvdb_id = p_ids.get("Tvdb")
 
+            studios_list = item.get("Studios") or []
+            studio_name = ""
+            if studios_list and isinstance(studios_list, list):
+                s0 = studios_list[0]
+                studio_name = s0.get("Name", "") if isinstance(s0, dict) else str(s0)
+
             if item_type == "BoxSet":
                 if filter_type and filter_type != "Collection":
                     continue
@@ -899,7 +905,8 @@ def fetch_jellyfin_items(url: str, api_key: str, filter_type: Optional[str] = No
                     "has_poster": has_image,
                     "tmdb_id": tmdb_id,
                     "imdb_id": imdb_id,
-                    "tvdb_id": tvdb_id
+                    "tvdb_id": tvdb_id,
+                    "studio": studio_name
                 })
                 continue
 
@@ -935,7 +942,8 @@ def fetch_jellyfin_items(url: str, api_key: str, filter_type: Optional[str] = No
                 "has_poster": has_image,
                 "tmdb_id": tmdb_id,
                 "imdb_id": imdb_id,
-                "tvdb_id": tvdb_id
+                "tvdb_id": tvdb_id,
+                "studio": studio_name
             })
     except Exception as e:
         print(f"[Jellyfin Fetch Fehler] {e}")
@@ -999,7 +1007,8 @@ def fetch_plex_items(url: str, token: str, filter_type: Optional[str] = None) ->
                     "year": video.get("year"),
                     "dir": str(p),
                     "raw_path": file_path,
-                    "has_poster": bool(thumb)
+                    "has_poster": bool(thumb),
+                    "studio": m.get("studio") or ""
                 })
 
             if not filter_type or filter_type == "Collection":
@@ -1035,6 +1044,7 @@ def build_search_queries(item: dict) -> List[str]:
     orig = (item.get("original_title") or "").strip()
     year = item.get("year")
     itype = item["type"]
+    studio = (item.get("studio") or "").strip()
     queries = []
 
     st_info = discover_soundtrack_info(item)
@@ -1065,7 +1075,13 @@ def build_search_queries(item: dict) -> List[str]:
         if orig and orig.lower() != title.lower():
             queries.append(f"ytsearch8:{orig} Main Theme Score")
     else:
-        # Filme: Strikt nach Score / Official Soundtrack suchen, um Filmszenen und Gelaber zu blocken
+        # Filme: Strikt nach Score / Official Soundtrack + Studio/Label suchen
+        if studio:
+            queries.append(f"ytsearch10:{title} {studio} Official Soundtrack Score")
+            queries.append(f"ytsearch8:{title} {year or ''} {studio} Score")
+            if orig and orig.lower() != title.lower():
+                queries.append(f"ytsearch10:{orig} {studio} Official Soundtrack Score")
+
         if orig and orig.lower() != title.lower():
             queries.append(f"ytsearch10:{orig} {year or ''} Official Soundtrack Score")
             queries.append(f"ytsearch8:{orig} Main Title Score")
@@ -1131,7 +1147,7 @@ def find_all_candidates(search_expr: str, blacklist: List[str], min_dur: int, ma
 def post_process_audio(input_file: Path, output_file: Path, duration: int, fade: bool = True):
     temp_processed = input_file.parent / f"processed_{input_file.name}"
     
-    af_filter = []
+    af_filter = ["loudnorm=I=-16:TP=-1.5:LRA=11"]
     if fade:
         af_filter.append("afade=t=in:ss=0:d=1.5")
         if duration and duration > 6:
@@ -1892,11 +1908,11 @@ def get_settings_page():
         <title>{get_t(cfg, "settings_title")} • Theme Fetcher</title>
         <style>
             :root {{
-                --bg: #07090e;
-                --card-bg: rgba(13, 17, 24, 0.65);
-                --border: rgba(255, 255, 255, 0.12);
-                --text: #f5f7fa;
-                --text-muted: #a2acba;
+                --bg: #05070a;
+                --card-bg: rgba(10, 14, 22, 0.45);
+                --border: rgba(255, 255, 255, 0.14);
+                --text: #ffffff;
+                --text-muted: #b0bac8;
                 --primary: #3b82f6;
                 --primary-hover: #2563eb;
                 --success: #10b981;
@@ -1906,15 +1922,15 @@ def get_settings_page():
             body {{
                 font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
                 background:
-                    radial-gradient(circle at 50% 10%, rgba(59, 130, 246, 0.18) 0%, transparent 60%),
-                    linear-gradient(180deg, rgba(7, 9, 14, 0.50) 0%, rgba(7, 9, 14, 0.78) 100%),
-                    url('https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?q=80&w=2070&auto=format&fit=crop') center center / cover no-repeat fixed;
+                    linear-gradient(180deg, rgba(5, 7, 10, 0.32) 0%, rgba(5, 7, 10, 0.65) 100%),
+                    url('https://images.unsplash.com/photo-1574375927938-d5a98e8ffe85?q=80&w=2069&auto=format&fit=crop') center center / cover no-repeat fixed;
                 background-color: var(--bg);
                 color: var(--text);
                 margin: 0 auto;
                 padding: 24px;
                 max-width: 900px;
                 min-height: 100vh;
+                text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
             }}
             .nav-back {{ margin-bottom: 20px; }}
             .nav-back a {{ color: var(--text-muted); text-decoration: none; font-size: 0.95rem; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }}
@@ -2251,34 +2267,34 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
         <title>Theme Fetcher</title>
         <style>
             :root {{
-                --bg: #07090e;
-                --card-bg: rgba(13, 17, 24, 0.62);
-                --card-hover: rgba(24, 32, 46, 0.78);
-                --border: rgba(255, 255, 255, 0.12);
-                --text: #f5f7fa;
-                --text-muted: #a2acba;
+                --bg: #05070a;
+                --card-bg: rgba(10, 14, 22, 0.38);
+                --card-hover: rgba(20, 28, 42, 0.60);
+                --border: rgba(255, 255, 255, 0.14);
+                --text: #ffffff;
+                --text-muted: #b0bac8;
                 --primary: #3b82f6;
                 --primary-hover: #2563eb;
                 --danger: #ef4444;
                 --danger-hover: #dc2626;
                 --success: #10b981;
-                --success-bg: rgba(16, 185, 129, 0.22);
+                --success-bg: rgba(16, 185, 129, 0.28);
                 --success-text: #34d399;
-                --miss-bg: rgba(239, 68, 68, 0.22);
-                --miss-text: #f87171;
+                --miss-bg: rgba(239, 68, 68, 0.28);
+                --miss-text: #fca5a5;
             }}
             * {{ box-sizing: border-box; }}
             body {{
                 font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
                 background:
-                    radial-gradient(circle at 50% 10%, rgba(59, 130, 246, 0.18) 0%, transparent 60%),
-                    linear-gradient(180deg, rgba(7, 9, 14, 0.45) 0%, rgba(7, 9, 14, 0.72) 40%, rgba(7, 9, 14, 0.88) 100%),
-                    url('https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?q=80&w=2070&auto=format&fit=crop') center center / cover no-repeat fixed;
+                    linear-gradient(180deg, rgba(5, 7, 10, 0.28) 0%, rgba(5, 7, 10, 0.45) 50%, rgba(5, 7, 10, 0.72) 100%),
+                    url('https://images.unsplash.com/photo-1574375927938-d5a98e8ffe85?q=80&w=2069&auto=format&fit=crop') center center / cover no-repeat fixed;
                 background-color: var(--bg);
                 color: var(--text);
                 margin: 0;
                 padding: 24px;
                 min-height: 100vh;
+                text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
             }}
             .header {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 14px; }}
             h1 {{ margin: 0; font-size: 1.6rem; letter-spacing: -0.5px; display: flex; align-items: center; gap: 8px; }}
@@ -2294,9 +2310,9 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
             .btn-sm {{ padding: 4px 8px; font-size: 0.8rem; border-radius: 4px; }}
             input[type="text"], input[type="number"], select {{ background: #1e2126; border: 1px solid #343840; color: #fff; padding: 7px 10px; border-radius: 6px; font-size: 0.85rem; }}
             input[type="text"]:focus, select:focus {{ outline: none; border-color: var(--primary); }}
-            table {{ width: 100%; border-collapse: collapse; background: var(--card-bg); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-top: 14px; box-shadow: 0 12px 36px rgba(0,0,0,0.55); }}
+            table {{ width: 100%; border-collapse: collapse; background: var(--card-bg); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-top: 14px; box-shadow: 0 12px 40px rgba(0,0,0,0.6); }}
             th, td {{ padding: 10px 14px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }}
-            th {{ background: rgba(10, 14, 20, 0.75); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); font-size: 0.8rem; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.5px; }}
+            th {{ background: rgba(10, 14, 20, 0.55); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); font-size: 0.8rem; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.5px; }}
             tr:hover td {{ background: var(--card-hover); }}
             .meta {{ font-size: 0.75rem; color: #8b929a; }}
             .badge {{ padding: 3px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; display:inline-block; }}
