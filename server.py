@@ -200,7 +200,6 @@ LANG_PACK = {
         "modal_apply": "✓ Übernehmen",
         "modal_seek_mid": "⏩ Mitte",
         "modal_seek_title": "Zur Mitte springen (50%)",
-        "modal_search_err": "Suchfehler: ",
         "settings_saved_banner": "✓ Einstellungen erfolgreich gespeichert!",
         "sec_servers": "🎬 Medienserver (Jellyfin / Plex)",
         "btn_test_jf": "🔌 Jellyfin Verbindung prüfen",
@@ -312,35 +311,36 @@ LANG_PACK = {
         "modal_apply": "✓ Apply",
         "modal_seek_mid": "⏩ Mid",
         "modal_seek_title": "Jump to middle (50%)",
-        "modal_search_err": "Search error: ",
         "settings_saved_banner": "✓ Settings saved successfully!",
-        "sec_servers": "🎬 Media Servers (Jellyfin / Plex)",
-        "btn_test_jf": "🔌 Test Jellyfin Connection",
-        "btn_test_plex": "🍿 Test Plex Connection",
-        "lbl_jf_url": "Jellyfin Server Address & Port",
-        "sub_jf_url": "e.g. <code>192.168.1.50:8096</code>",
+        "sec_local": "📁 1. Local Media Storage (Hard Drives & Mounts)",
+        "btn_test_path": "📂 Test Path",
+        "lbl_paths": "Container Media Path(s)",
+        "sub_paths": "Default: <code>/media</code>. Matches your Docker volume mount.",
+        "lbl_local_scan": "Enable local storage scan (automatically deduplicated with Jellyfin/Plex)",
+        "sec_servers": "🎬 2. Media Servers (Jellyfin / Plex)",
+        "btn_test_jf": "🔌 Test Jellyfin",
+        "btn_test_plex": "🍿 Test Plex",
+        "lbl_jf_url": "Jellyfin Server IP & Port",
+        "sub_jf_url": "Default Port: <strong>8096</strong> (e.g. <code>192.168.1.50:8096</code>)",
         "lbl_jf_key": "Jellyfin API Key",
-        "sub_jf_key": "Created in Jellyfin: Dashboard ➔ API Keys",
-        "lbl_plex_url": "Plex Server Address & Port (Optional)",
-        "sub_plex_url": "e.g. <code>192.168.1.50:32400</code>",
+        "sub_jf_key": "Generated in Jellyfin: Dashboard ➔ API Keys",
+        "lbl_plex_url": "Plex Server IP & Port (Optional)",
+        "sub_plex_url": "Default Port: <strong>32400</strong> (e.g. <code>192.168.1.50:32400</code>)",
         "lbl_plex_token": "Plex Token (Optional)",
-        "sub_plex_token": "X-Plex-Token",
-        "sec_appearance": "🎨 Appearance & Background",
-        "lbl_bg_url": "Background Image URL (Wallpaper / Movie Collage)",
-        "sub_bg_url": "Enter custom wallpaper URL or local container image path (Default: Vintage Cinema Collage).",
-        "sec_audio": "⚡ Audio & Download",
-        "lbl_min_dur": "Min. Track Duration (sec)",
-        "sub_min_dur": "Filters out short stingers & jingles (Default: 25s)",
-        "lbl_max_dur": "Max. Track Duration (sec)",
-        "sub_max_dur": "Filters out full albums & endless loops (Default: 270s)",
-        "lbl_fade": "<strong>Fade-In / Fade-Out:</strong> 1.5s gentle fade-in, 3.0s fade-out",
-        "sec_lang": "🌐 Language",
-        "lbl_lang": "Interface Language",
-        "btn_save_settings": "💾 Save Settings",
+        "sub_plex_token": "Your personal X-Plex-Token",
+        "sec_audio": "⚡ 3. Download Criteria & Audio Mastering",
+        "lbl_min_dur": "Min. Track Duration (seconds)",
+        "sub_min_dur": "Prevents stingers, logos and sound effects (Default: 25s)",
+        "lbl_max_dur": "Max. Track Duration (seconds)",
+        "sub_max_dur": "Prevents full OST albums and long loops (Default: 270s)",
+        "lbl_fade": "<strong>Smooth Audio Fade-In & Fade-Out:</strong> 1.5s gentle fade-in, 3.0s fade-out",
+        "sec_lang": "🌐 4. Interface Language",
+        "lbl_lang": "Select UI Language",
+        "btn_save_settings": "💾 Save & Apply Settings",
         "btn_cancel_settings": "Cancel",
-        "lib_title": "Media Libraries & Directories",
-        "lib_desc": "Indexed libraries and directories:",
-        "lib_empty": "No libraries indexed yet. Click 'Scan All'!"
+        "lib_title": "Discovered Libraries & Media Directories:",
+        "lib_desc": "Overview of all storage paths and media server libraries indexed by Theme Fetcher:",
+        "lib_empty": "No libraries indexed yet. Click 'Scan All' to scan your media!"
     }
 }
 
@@ -405,9 +405,17 @@ def load_state() -> dict:
     if STATE_FILE.exists():
         try:
             data = json.loads(STATE_FILE.read_text(encoding="utf-8"))
-            # Bereinige Altlasten: Entferne alle früheren lokalen Scanner-Einträge
+            # Bereinige Altlasten: Entferne alte 'Lokal'-Einträge und nicht mehr existierende 'old movies'-Ordner
             if "items" in data:
-                data["items"] = {k: v for k, v in data["items"].items() if v.get("source") != "Lokal"}
+                cleaned = {}
+                for k, v in data["items"].items():
+                    if v.get("source") == "Lokal":
+                        continue
+                    v_dir = (v.get("dir") or "").lower()
+                    if ("oldmovies" in v_dir or "old.movies" in v_dir) and not Path(v.get("dir", "")).exists():
+                        continue
+                    cleaned[k] = v
+                data["items"] = cleaned
             return data
         except Exception:
             pass
@@ -627,7 +635,7 @@ def get_jellyfin_headers(api_key: str) -> dict:
     return {
         "X-Emby-Token": clean_key,
         "X-MediaBrowser-Token": clean_key,
-        "Authorization": f'MediaBrowser Token="{clean_key}", Client="ThemeFetcher", Device="MediaServer", DeviceId="theme-fetcher-app", Version="3.1.0"',
+        "Authorization": f'MediaBrowser Token="{clean_key}", Client="ThemeFetcher", Device="MediaServer", DeviceId="theme-fetcher-app", Version="3.2.0"',
         "Accept": "application/json"
     }
 
@@ -732,33 +740,38 @@ def discover_soundtrack_info(item: dict) -> dict:
     return info
 
 def check_item_theme(it: dict, existing: Optional[dict] = None, cfg: Optional[dict] = None) -> Tuple[bool, str, Optional[Path]]:
-    """Tiefensuche: Prüft Festplatten & Jellyfin-API auf vorhandene theme.mp3"""
+    """Tiefensuche: Prüft Festplatten & Jellyfin-API auf vorhandene theme.mp3 im echten Medienordner"""
     existing = existing or {}
     candidates = []
 
+    # 1. Medienverzeichnis direkt aus aktuellem Scan
     if it.get("dir"):
-        candidates.append(Path(it["dir"]))
-        candidates.append(resolve_media_path(it["dir"]))
+        p_dir = Path(it["dir"])
+        if p_dir.is_file() or str(p_dir).lower().endswith(tuple(VIDEO_EXTS)):
+            p_dir = p_dir.parent
+        candidates.append(p_dir)
+        candidates.append(resolve_media_path(str(p_dir)))
 
-    if existing.get("dir") and existing.get("dir") != it.get("dir"):
-        candidates.append(Path(existing["dir"]))
-        candidates.append(resolve_media_path(existing["dir"]))
-
+    # 2. Aus Raw-Path auflösen
     raw_p = it.get("raw_path") or existing.get("raw_path")
     if raw_p:
-        candidates.append(Path(raw_p))
-        candidates.append(resolve_media_path(raw_p))
-
-    item_id = it.get("id") or existing.get("id")
-    if item_id:
-        candidates.append(LOCAL_THEMES_DIR / item_id)
+        resolved = resolve_media_path(raw_p)
+        if resolved.is_file() or str(resolved).lower().endswith(tuple(VIDEO_EXTS)):
+            resolved = resolved.parent
+        candidates.append(resolved)
 
     seen = set()
     for d in candidates:
+        if not d:
+            continue
         d_str = str(d)
         if d_str in seen:
             continue
         seen.add(d_str)
+
+        # 'oldmovies'-Pfade überspringen, wenn sie nicht existieren
+        if ("oldmovies" in d_str.lower() or "old.movies" in d_str.lower()) and not d.exists():
+            continue
 
         theme_file = find_theme_file_in_dir(d)
         if theme_file:
@@ -770,10 +783,27 @@ def check_item_theme(it: dict, existing: Optional[dict] = None, cfg: Optional[di
                         theme_file = standard_mp3
                     except Exception:
                         pass
-            it["dir"] = d_str
-            return True, d_str, theme_file
+            it["dir"] = str(d)
+            return True, str(d), theme_file
 
-    # Rekursive Suche über Container-Mounts nach dem Filmtitel-Ordner (nur echte Matches, keine Substrings wie AC3!)
+    # Migration: Falls ein altes Theme in /data/local_themes/<ID>/ liegt, verschiebe es direkt in den echten Medienordner!
+    item_id = it.get("id") or existing.get("id")
+    if item_id:
+        old_local_dir = LOCAL_THEMES_DIR / item_id
+        old_local_file = old_local_dir / "theme.mp3"
+        if old_local_file.exists():
+            real_media_dir = candidates[0] if (candidates and candidates[0].exists()) else None
+            if real_media_dir and real_media_dir.is_dir():
+                target_mp3 = real_media_dir / "theme.mp3"
+                try:
+                    shutil.move(str(old_local_file), str(target_mp3))
+                    shutil.rmtree(str(old_local_dir), ignore_errors=True)
+                    it["dir"] = str(real_media_dir)
+                    return True, str(real_media_dir), target_mp3
+                except Exception as e:
+                    print(f"[Migration Warnung] {e}")
+
+    # Rekursive Suche über Container-Mounts nach dem Filmtitel-Ordner
     title_raw = it.get("title", "").strip().lower()
     title_slug = slugify(title_raw)
     for mount in get_container_media_mounts():
@@ -783,7 +813,7 @@ def check_item_theme(it: dict, existing: Optional[dict] = None, cfg: Optional[di
                     for d in dirs:
                         d_lower = d.lower()
                         d_slug = slugify(d)
-                        if d_lower in ("ac3", "dts", "sample", "subs", "extrafanart"):
+                        if d_lower in ("ac3", "dts", "sample", "subs", "extrafanart", "oldmovies"):
                             continue
                         if d_lower == title_raw or d_slug == title_slug or (len(title_slug) >= 6 and title_slug in d_slug):
                             cand_dir = Path(root) / d
@@ -804,7 +834,7 @@ def check_item_theme(it: dict, existing: Optional[dict] = None, cfg: Optional[di
             it["video_title"] = t_name
             return True, default_dir, None
 
-    default_dir = str(it.get("dir") or (candidates[0] if candidates else (str(LOCAL_THEMES_DIR / item_id) if item_id else "/media")))
+    default_dir = str(candidates[0] if (candidates and candidates[0].exists()) else (it.get("dir") or "/media"))
     return False, default_dir, None
 
 
@@ -1135,7 +1165,7 @@ def find_all_candidates(search_expr: str, blacklist: List[str], min_dur: int, ma
 def post_process_audio(input_file: Path, output_file: Path, duration: int, fade: bool = True):
     temp_processed = input_file.parent / f"processed_{input_file.name}"
     
-    af_filter = ["loudnorm=I=-16:TP=-1.5:LRA=11"]
+    af_filter = []
     if fade:
         af_filter.append("afade=t=in:ss=0:d=1.5")
         if duration and duration > 6:
@@ -1167,18 +1197,34 @@ def search_and_download(item: dict, custom_query_or_url: Optional[str] = None, c
     global scan_progress
     item_id = item["id"]
     blacklist = blacklist or []
+
+    # Zielverzeichnis: Direkt der Medienordner der Film-/Seriendatei (niemals Unterordner oder Ausweichordner!)
     target_dir = Path(item["dir"])
+    if target_dir.is_file() or str(target_dir).lower().endswith(tuple(VIDEO_EXTS)):
+        target_dir = target_dir.parent
+
+    # Falls der Pfad nicht existiert (z. B. gelöschter 'old movies'-Pfad), versuche ihn frisch aufzulösen
+    if not target_dir.exists():
+        raw_p = item.get("raw_path") or str(target_dir)
+        resolved = resolve_media_path(raw_p)
+        if resolved.is_file() or str(resolved).lower().endswith(tuple(VIDEO_EXTS)):
+            resolved = resolved.parent
+        if resolved.exists():
+            target_dir = resolved
+            item["dir"] = str(resolved)
+
+    # Wenn der Ordner auf der Festplatte nicht existiert: KEINE extra Ordner anlegen, sondern klar melden!
+    if not target_dir.exists():
+        scan_progress["item_status"][item_id] = {"status": "failed", "percent": 100, "step": "Ordner nicht gefunden"}
+        return {"ok": False, "msg": f"Medienordner existiert nicht auf Festplatte: {target_dir}"}
 
     try:
-        target_dir.mkdir(parents=True, exist_ok=True)
         test_write = target_dir / ".theme_test_write"
         test_write.write_text("ok")
         test_write.unlink()
-    except Exception:
-        safe_fallback = LOCAL_THEMES_DIR / item_id
-        safe_fallback.mkdir(parents=True, exist_ok=True)
-        target_dir = safe_fallback
-        item["dir"] = str(safe_fallback)
+    except Exception as e:
+        scan_progress["item_status"][item_id] = {"status": "failed", "percent": 100, "step": "Schreibschutz"}
+        return {"ok": False, "msg": f"Keine Schreibrechte im Medienordner {target_dir}: {e}"}
 
     output_mp3 = target_dir / "theme.mp3"
     temp_template = str(target_dir / "theme_temp.%(ext)s")
@@ -1235,9 +1281,6 @@ def search_and_download(item: dict, custom_query_or_url: Optional[str] = None, c
             "--audio-format", "mp3",
             "--audio-quality", "192K",
             "--no-playlist",
-            "--no-warnings",
-            "--no-check-certificates",
-            "--extractor-args", "youtube:player_client=android,web",
             "-o", temp_template,
             chosen_video["url"]
         ]
@@ -1339,23 +1382,21 @@ def run_scan(scope: str = "all"):
             else:
                 existing_same[k] = v
 
-        combined = list(existing_same.values()) + list(current_state_items.values())
-        for it in combined:
+        # Frische Daten von Jellyfin/Plex sind die alleinige Referenz!
+        # Gelöschte Verzeichnisse (wie 'old movies') werden sofort aus der Datenbank gelöscht.
+        for it in current_state_items.values():
             it_type = it.get("type", "Film")
             it_title_slug = slugify(it.get("title", ""))
             it_year = it.get("year") or ""
             unique_key = f"{it_type}_{it_title_slug}_{it_year}"
 
-            if unique_key not in unified_items:
-                unified_items[unique_key] = it
-            else:
-                existing = unified_items[unique_key]
-                prio_new = source_prio.get(it.get("source"), 0)
-                prio_old = source_prio.get(existing.get("source"), 0)
-                if prio_new > prio_old:
-                    unified_items[unique_key] = {**existing, **it}
-                else:
-                    unified_items[unique_key] = {**it, **existing}
+            existing = existing_same.get(it["id"]) or existing_same.get(unique_key) or {}
+            
+            # WICHTIG: it['dir'] stammt frisch aus Jellyfin/Plex und überschreibt alte Stale-Pfade!
+            merged = {**existing, **it}
+            merged["dir"] = it["dir"]
+            merged["raw_path"] = it.get("raw_path", "")
+            unified_items[unique_key] = merged
 
         # Strikte Filterung: Verarbeite NUR Items der gewählten Rubrik!
         items_to_process = list(unified_items.values())
@@ -1378,11 +1419,11 @@ def run_scan(scope: str = "all"):
             scan_progress["current_item_id"] = item_id
 
             existing = existing_same.get(item_id, {})
-            # Bereinige fehlerhafte Pfade aus Alt-Scans (z.B. wenn dir auf /AC3 oder /Sample zeigte)
-            if it.get("dir") and any(it["dir"].lower().endswith(bad) or f"/{bad}/" in it["dir"].lower() for bad in ("ac3", "dts", "sample", "subs")):
-                it["dir"] = ""
-            if existing.get("dir") and any(existing["dir"].lower().endswith(bad) or f"/{bad}/" in existing["dir"].lower() for bad in ("ac3", "dts", "sample", "subs")):
-                existing["dir"] = ""
+            # Bereinige fehlerhafte Pfade aus Alt-Scans (z.B. wenn dir auf /AC3, /Sample oder altes 'old movies' zeigte)
+            if it.get("dir") and any(bad in it["dir"].lower() for bad in ("ac3", "dts", "sample", "subs", "oldmovies", "old.movies")):
+                it["dir"] = str(resolve_media_path(it.get("raw_path") or it["dir"]))
+            if existing.get("dir") and any(bad in existing["dir"].lower() for bad in ("ac3", "dts", "sample", "subs", "oldmovies", "old.movies")):
+                existing["dir"] = str(resolve_media_path(it.get("raw_path") or existing["dir"]))
 
             theme_exists, actual_dir, mp3_file = check_item_theme(it, existing, cfg)
             it["dir"] = actual_dir
@@ -1560,7 +1601,7 @@ def get_poster(item_id: str):
 
         img_headers = {
             "X-Emby-Token": api_key,
-            "Authorization": f'MediaBrowser Token="{api_key}", Client="ThemeFetcher", Device="MediaServer", DeviceId="theme-fetcher-app", Version="3.1.0"'
+            "Authorization": f'MediaBrowser Token="{api_key}", Client="ThemeFetcher", Device="MediaServer", DeviceId="theme-fetcher-app", Version="3.2.0"'
         }
 
         for img_type in ("Primary", "Thumb", "Backdrop"):
@@ -1949,7 +1990,7 @@ def get_settings_page():
         <div class="nav-back">
             <a href="/">{get_t(cfg, "back_to_lib")}</a>
         </div>
-        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v31</span></h1>
+        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v32</span></h1>
 
         <form method="post" action="/settings">
             <div class="card">
@@ -2361,7 +2402,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v31</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v32</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -2487,7 +2528,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 </div>
 
                 <div id="themeModalLoading" style="padding:25px; text-align:center; color:var(--text-muted);">
-                    {get_t(cfg, "modal_searching")}
+                    Suche Soundtrack-Kandidaten auf YouTube & SoundCloud...
                 </div>
 
                 <div id="themeModalList" style="display:none;"></div>
@@ -2640,14 +2681,9 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                     }}
 
                     if (!data.ok || !data.candidates || data.candidates.length === 0) {{
-                        list.innerHTML = '<div style="text-align:center; padding:20px; color:var(--text-muted);">{get_t(cfg, "modal_no_matches")}</div>';
+                        list.innerHTML = '<div style=\"text-align:center; padding:20px; color:var(--text-muted);\">No matching soundtracks found. Try a different search query above!</div>';
                         return;
                     }}
-
-                    window.modalCandidates = {{}};
-                    data.candidates.forEach(c => {{
-                        window.modalCandidates[c.id] = c;
-                    }});
 
                     list.innerHTML = data.candidates.map(c => `
                         <div class="candidate-row" style="padding:12px; border-bottom:1px solid #2b2f38; display:flex; flex-direction:column; gap:8px;">
@@ -2659,7 +2695,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                                         • <a href="${{c.url}}" target="_blank" rel="noopener" style="color:#7db2ff; text-decoration:none;">{get_t(cfg, "modal_open_yt")}</a>
                                     </div>
                                 </div>
-                                <button type="button" class="btn-sm success" id="btn_apply_${{c.id}}" style="padding:6px 14px; font-weight:600;" onclick="applyCandidateById('${{c.id}}')">{get_t(cfg, "modal_apply")}</button>
+                                <button type="button" class="btn-sm success" style="padding:6px 14px; font-weight:600;" onclick="applyCandidateTheme('${{currentModalItemId}}', '${{c.url}}', '${{encodeURIComponent(c.title || \'\')}}')">{get_t(cfg, "modal_apply")}</button>
                             </div>
                             
                             <div style="display:flex; align-items:center; gap:8px; background:#181b20; padding:6px 10px; border-radius:6px; border:1px solid #2d323b;">
@@ -2678,23 +2714,17 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 }} catch (e) {{
                     loading.style.display = 'none';
                     list.style.display = 'block';
-                    list.innerHTML = '<div style="color:#ff8585; padding:15px;">{get_t(cfg, "modal_search_err")}' + e + '</div>';
+                    list.innerHTML = '<div style=\"color:#ff8585; padding:15px;\">Search error: ' + e + '</div>';
                 }}
             }}
 
-            async function applyCandidateById(candidateId) {{
-                const c = (window.modalCandidates && window.modalCandidates[candidateId]) || {{}};
-                const btn = document.getElementById('btn_apply_' + candidateId);
-                if (btn) {{
-                    btn.innerText = '⏳';
-                    btn.disabled = true;
-                }}
-
+            async function applyCandidateTheme(itemId, customUrl, encodedTitle) {{
+                const modal = document.getElementById('themeModal');
                 closeModal('themeModal');
 
                 const form = document.createElement('form');
                 form.method = 'POST';
-                form.action = '/replace/' + currentModalItemId;
+                form.action = '/replace/' + itemId;
                 
                 const inpTab = document.createElement('input');
                 inpTab.type = 'hidden';
@@ -2717,13 +2747,17 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 const inpUrl = document.createElement('input');
                 inpUrl.type = 'hidden';
                 inpUrl.name = 'custom_input';
-                inpUrl.value = c.url || ('https://www.youtube.com/watch?v=' + candidateId);
+                inpUrl.value = customUrl;
                 form.appendChild(inpUrl);
 
                 const inpTitle = document.createElement('input');
                 inpTitle.type = 'hidden';
                 inpTitle.name = 'custom_title';
-                inpTitle.value = c.title || '';
+                try {{
+                    inpTitle.value = decodeURIComponent(encodedTitle || '');
+                }} catch(e) {{
+                    inpTitle.value = encodedTitle || '';
+                }}
                 form.appendChild(inpTitle);
 
                 document.body.appendChild(form);
