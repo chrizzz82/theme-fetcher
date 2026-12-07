@@ -1,45 +1,39 @@
-# 🎵 Theme Fetcher (v25)
+# Theme Fetcher (v39)
 
-> **Autonomous background theme music downloader and web preview manager for Jellyfin, Plex, and local media servers.**
-
----
-
-## 📖 Overview
-
-Both **Jellyfin** and **Plex** feature background audio playback while browsing movies, TV shows, and box sets. However, existing plugins often fail on international titles, bundled collections, or pull incorrect audio files without verification.
-
-**Theme Fetcher** a self-hosted Docker companion service that automatically identifies missing theme songs, verifies official scores via **MusicBrainz** and **Wikidata**, allows instant **in-browser streaming previews**, and downloads studio-mastered `theme.mp3` files directly into your media folders.
+> Autonomous background theme music downloader, candidate audition player, and media enrichment suite for Jellyfin, Plex, and Emby.
 
 ---
 
-## ✨ Features
+## Overview
 
-- 🎯 **Automated Soundtrack Identification:** Cross-references media items against MusicBrainz and Wikidata to pinpoint exact composers and official track titles before querying audio sources.
-- 🎧 **In-Browser Audio Preview:** Built-in web audio player with instant stream playback, scrubbing sliders, track duration, and a **`⏩ Mid` (50%)** quick-seek button to verify the musical hook.
-- 🎚️ **Audio Mastering Pipeline:** Automatically normalizes audio through `ffmpeg` with a 1.5-second fade-in and a 3.0-second fade-out curve for seamless background playback.
-- 📺 **Strict Folder Architecture:** Accurately isolates television show roots—preventing unwanted scans of season directories (`Season 01`, `Staffel 1`), individual episodes, or metadata/fanart folders (`extrafanart/`).
-- 🌐 **Modern Dark-Mode WebUI:** Slate dashboard featuring responsive media cards, cover art caching, real-time download queues, and dynamic bilingual localization (**🇬🇧 EN / 🇩🇪 DE**).
-- 🔗 **Direct Jellyfin & Plex Integration:** Pulls library metadata and posters directly over official REST APIs or performs autonomous scans across local host mounts.
-- 🛡️ **Blacklist Management:** Delete unsatisfactory themes with a single click to ban their source URLs and trigger an automatic fallback search.
+Both **Jellyfin** and **Plex** support background audio playback while browsing movies, TV shows, and box set collections. However, existing plugins and databases frequently lack coverage for regional releases, classic cinema, and franchise collections, or inadvertently pull poor-quality covers and dialogue scenes.
+
+**Theme Fetcher** is an autonomous Docker container that connects directly to your media server APIs and cross-references titles with **ThemerrDB**, **MusicBrainz**, and **Wikidata**. It provides an in-browser streaming player for real-time auditioning, intelligent junk filtering, automated 192 kbps mastering with 1.5s fade-in and 3.0s fade-out curves, and in-place library synchronization.
 
 ---
 
-## 📸 Screenshots
+## Key Features
 
-| Media Dashboard | Theme Selector & Audio Player |
-| :---: | :---: |
-| *(Insert your dashboard screenshot here)* | *(Insert your audio modal preview screenshot here)* |
+- **Curated & Automated Discovery:** Checks ThemerrDB via TMDb/TVDb IDs first for verified community themes, falling back to MusicBrainz and Wikidata to pinpoint canonical composers and official soundtrack titles.
+- **Intelligent Candidate Scoring:** Ranks verified artist channels (`- Topic`) and major soundtrack labels (WaterTower, Sony Classical, Hollywood Records, Milan, Universal) at the top of candidate results.
+- **Strict Junk & Scene Filtering:** Rejects channels containing `cover`, `piano`, `guitar`, `clip`, `scene`, `reaction`, `review`, `gameplay`, `trailer`, `parody`, or `podcast`.
+- **Original Production Title Search:** Formulates queries combining the English production title and studio branding to block localized dub commentary and fan edits.
+- **In-Browser Audio Player:** Integrated modal player with scrub slider, duration timestamps, and a `Mid` (50%) seek button for rapid theme verification.
+- **Studio Mastering Engine:** Automated FFmpeg post-processing standardizing tracks to 192 kbps MP3 with 1.5-second fade-in and 3.0-second fade-out curves.
+- **BoxSet & Collection Sync:** Automatically syncs movie franchise theme tracks into Jellyfin's internal collection metadata storage.
+- **Glassmorphic Cinema UI:** Translucent cards with `backdrop-filter: blur(16px)`, cinema artwork backdrop, and responsive controls.
+- **Asynchronous Single-Item Downloads:** Initiating downloads via modal or row buttons runs in the background with in-place DOM updates (no disruptive page reloads).
+- **Multi-Mount Directory Discovery:** Scans all container mounts to dynamically resolve paths across OMV, ZimaOS, and custom Linux storage pools.
+- **Bilingual Interface:** Toggle between English and German with preserved search states.
 
 ---
 
-## 🚀 Quick Start
+## Quick Start
 
-### 1. Docker Compose / Dockge (Recommended)
-
-Create a `docker-compose.yml` file (or paste into Dockge, Portainer, or OMV):
+### Docker Compose
 
 ```yaml
-version: "3.8"
+version: '3.8'
 
 services:
   theme-fetcher:
@@ -47,88 +41,76 @@ services:
     container_name: theme-fetcher
     restart: unless-stopped
     ports:
-      - "8088:8080"
+      - '8080:8080'
     environment:
       - PUID=1000
-      - PGID=100
+      - PGID=1000
       - TZ=Europe/Berlin
-      - LOCAL_MEDIA_DIR=/media
-      - LOCAL_SCAN_ENABLED=true
     volumes:
-      # Map your host media root (contains Movies, TV Shows, etc.)
-      - /srv/dev-disk-by-uuid-YOUR-DISK/Media:/media
-      # Application data directory (config, state, cache)
-      - ./data:/data
+      - /DATA/AppData/theme-fetcher/data:/data
+      - /srv/dev-disk-by-uuid-YOUR-DRIVE:/media
+      - /DATA/AppData/jellyfin/metadata:/jellyfin-metadata
     pull_policy: always
 ```
 
-Start the container:
-```bash
-docker compose up -d
-```
-
-Access the web interface at `http://<your-server-ip>:8088`.
+Access the web interface at `http://<your-server-ip>:8080`.
 
 ---
 
-## ⚙️ Configuration & Settings
+## Configuration
 
-Navigate to **⚙️ Settings** in the top right corner of the web interface to configure your integrations:
+Under **Settings** in the top navigation bar, configure the following options:
 
-### Jellyfin
-* **Server URL:** Your Jellyfin address (e.g. `http://jellyfin:8096`)
-* **API Key:** Created under *Jellyfin Dashboard ➔ Advanced ➔ API Keys*.
-
-### Plex Media Server
-* **Server URL:** Your Plex address (e.g. `http://plex:32400`)
-* **Token:** Your `X-Plex-Token`.
-
-### Local Filesystem Scanner
-* Enable or disable local storage indexing.
-* Specify path mounts (e.g. `/media` or comma-separated `/media/Movies,/media/TV`).
-
-### Audio Preferences
-* **Minimum Duration:** 25 seconds *(filters out short bumpers)*.
-* **Maximum Duration:** 270 seconds *(filters out full OST albums)*.
-* **Audio Fade Curves:** Enable or disable automated fade-in & fade-out mastering.
+| Setting | Description | Default |
+| :--- | :--- | :--- |
+| **Jellyfin URL** | Full address of your Jellyfin server | *Empty* |
+| **Jellyfin API Key** | Created under Jellyfin Dashboard -> Advanced -> API Keys | *Empty* |
+| **Plex URL** | Address of your Plex server | *Empty* |
+| **Plex Token** | Your X-Plex-Token | *Empty* |
+| **Custom Wallpaper** | Optional URL for custom dashboard background | *Default Cinema Art* |
+| **Min Duration** | Minimum track duration in seconds | `25` sec |
+| **Max Duration** | Maximum track duration in seconds | `270` sec |
+| **Audio Fade** | Apply automated 1.5s fade-in and 3.0s fade-out curves | `Enabled` |
+| **UI Language** | Default interface language (`en` or `de`) | `de` |
+| **Scan Interval** | Background automated scan interval in hours | `12` hours |
 
 ---
 
-## 📂 File Structure Conventions
+## Storage & Directory Conventions
 
-Theme Fetcher places audio files according to standard media center conventions:
+Theme Fetcher writes `theme.mp3` files directly beside your media content in accordance with Jellyfin, Emby, and Plex standards:
 
 ```text
 /media/
 ├── Movies/
 │   └── Inception (2010)/
 │       ├── Inception (2010).mkv
-│       └── theme.mp3               <-- Placed here
-│
-└── TV Shows/
-    └── Breaking Bad/
-        ├── theme.mp3               <-- Placed in show root
-        ├── Season 01/
-        │   └── S01E01.mkv
-        └── Season 02/
-            └── S02E01.mkv
+│       ├── poster.jpg
+│       └── theme.mp3
+├── TV Shows/
+│   └── Breaking Bad/
+│       ├── theme.mp3
+│       ├── Season 01/
+│       │   └── S01E01.mkv
+│       └── Season 02/
+│           └── S02E01.mkv
+└── Collections/
+    └── Harry Potter Collection/
+        └── theme.mp3
 ```
 
-Once downloaded, Jellyfin and Plex will detect and stream the `theme.mp3` file automatically when navigating the show or movie page.
-
 ---
 
-## 🛠️ Technology Stack
+## Technology Stack
 
 - **Backend:** Python 3.11+, FastAPI, Uvicorn
-- **Audio Extraction:** yt-dlp
-- **Audio Processing:** ffmpeg (audio normalization & curve filtering)
-- **Metadata Discovery:** MusicBrainz API, Wikidata API
-- **Frontend:** Vanilla HTML5, CSS3 (Modern Slate Dark Theme), Audio Web API
-- **Deployment:** Docker, GitHub Container Registry (`ghcr.io`)
+- **Audio Extraction:** yt-dlp with hardened Android/Safari client emulation
+- **Audio Processing:** FFmpeg with libmp3lame (192 kbps, curve filtering)
+- **Metadata Discovery:** ThemerrDB API, MusicBrainz Web Service 2, Wikidata Action API
+- **Frontend:** Vanilla JavaScript (ES6+), CSS3 with glassmorphism backdrop-filter, HTML5 Audio API
 
 ---
 
-## 📄 License
+## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+This project is licensed under the MIT License.
