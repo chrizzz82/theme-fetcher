@@ -668,7 +668,7 @@ def get_jellyfin_headers(api_key: str) -> dict:
     return {
         "X-Emby-Token": clean_key,
         "X-MediaBrowser-Token": clean_key,
-        "Authorization": f'MediaBrowser Token="{clean_key}", Client="ThemeFetcher", Device="MediaServer", DeviceId="theme-fetcher-app", Version="3.4.0"',
+        "Authorization": f'MediaBrowser Token="{clean_key}", Client="ThemeFetcher", Device="MediaServer", DeviceId="theme-fetcher-app", Version="3.5.0"',
         "Accept": "application/json"
     }
 
@@ -698,7 +698,7 @@ def check_jellyfin_has_theme(jf_url: str, api_key: str, jf_raw_id: str) -> Tuple
 
 
 
-"""Soundtrack-Spuerhund Integration"""
+"""Metadaten-Ermittlung (ThemerrDB / MusicBrainz / Wikidata)"""
 import re
 import requests
 
@@ -880,7 +880,7 @@ def check_item_theme(it: dict, existing: Optional[dict] = None, cfg: Optional[di
             except Exception:
                 pass
 
-    # Doppelter Boden: Prüfe direkt über Jellyfin API
+    # Fallback: Prüfung über Jellyfin-API
     if cfg and it.get("source") == "Jellyfin" and it.get("jf_raw_id") and cfg.get("jellyfin_url"):
         has_jf_theme, t_name = check_jellyfin_has_theme(cfg["jellyfin_url"], cfg.get("jellyfin_api_key", ""), it["jf_raw_id"])
         if has_jf_theme:
@@ -1162,7 +1162,7 @@ def build_search_queries(item: dict) -> List[str]:
         if orig and orig.lower() != title.lower():
             queries.append(f"ytsearch8:{orig} Main Theme Score")
     else:
-        # Filme: Strikt nach Originaltitel, Score und Studio suchen (blockiert deutsches Gelaber & Fan-Uploads)
+        # Filme: Strikt nach Originaltitel, Score und Studio suchen (filtert fremdsprachige Sprachaufnahmen und Fanausschnitte)
         if orig and orig.lower() != title.lower():
             if studio:
                 queries.append(f"ytsearch10:{orig} {studio} Official Soundtrack Score")
@@ -1285,7 +1285,7 @@ def search_and_download(item: dict, custom_query_or_url: Optional[str] = None, c
     item_id = item["id"]
     blacklist = blacklist or []
 
-    # Zielverzeichnis: Direkt der Medienordner der Film-/Seriendatei (niemals Unterordner oder Ausweichordner!)
+    # Zielverzeichnis: Direkt der Medienordner der Film-/Seriendatei 
     target_dir = Path(item["dir"])
     if target_dir.is_file() or str(target_dir).lower().endswith(tuple(VIDEO_EXTS)):
         target_dir = target_dir.parent
@@ -1300,7 +1300,7 @@ def search_and_download(item: dict, custom_query_or_url: Optional[str] = None, c
             target_dir = resolved
             item["dir"] = str(resolved)
 
-    # Wenn der Ordner auf der Festplatte nicht existiert: KEINE extra Ordner anlegen, sondern klar melden!
+    # Wenn der Ordner auf der Festplatte nicht existiert: Verzeichnisvalidierung
     if not target_dir.exists():
         scan_progress["item_status"][item_id] = {"status": "failed", "percent": 100, "step": "Ordner nicht gefunden"}
         return {"ok": False, "msg": f"Medienordner existiert nicht auf Festplatte: {target_dir}"}
@@ -1656,10 +1656,10 @@ def run_download_queue(scope: str = "all"):
 @app.get("/poster/{item_id}")
 def get_poster(item_id: str):
     """Liefert das Cover:
-    1. PRIO: Knallhart direkt aus dem lokalen Medienordner der Festplatte (0ms, blitzschnell)
+    1. Lokales Medienverzeichnis (Direktzugriff)
     2. PRIO: Lokaler Cache (falls zuvor geladen)
     3. PRIO: Jellyfin / Plex API Fallback
-    4. PRIO: Hübsche Initialen-SVG als Ausfallsicherung
+    4. Initialen-SVG als Fallback
     """
     state = load_state()
     cfg = load_config()
@@ -1669,7 +1669,7 @@ def get_poster(item_id: str):
 
     cached_cover = POSTERS_DIR / f"{item_id}.jpg"
 
-    # 1. PRIO: Knallhart direkt aus dem lokalen Medienordner!
+    # 1. Lokales Medienverzeichnis
     p = item.get("dir", "")
     raw_p = item.get("raw_path", "")
     cover_file = find_local_cover_image(p, title=item.get("title", ""), raw_path_str=raw_p)
@@ -1688,11 +1688,11 @@ def get_poster(item_id: str):
             pass
         return FileResponse(cover_file, media_type=media_type, headers={"Cache-Control": "public, max-age=604800"})
 
-    # 2. PRIO: Lokaler Cache (falls früher bereits geladen oder hinterlegt)
+    # 2. Lokaler Cache
     if cached_cover.exists() and cached_cover.stat().st_size > 500:
         return FileResponse(cached_cover, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=604800"})
 
-    # 3. PRIO: Jellyfin Image API (nur als Fallback, falls auf der Platte kein Cover liegt)
+    # 3. Jellyfin Image API
     if item.get("source") == "Jellyfin" and item.get("jf_raw_id") and cfg.get("jellyfin_url"):
         jf_url = clean_url_input(cfg["jellyfin_url"])
         raw_id = item["jf_raw_id"]
@@ -1700,7 +1700,7 @@ def get_poster(item_id: str):
 
         img_headers = {
             "X-Emby-Token": api_key,
-            "Authorization": f'MediaBrowser Token="{api_key}", Client="ThemeFetcher", Device="MediaServer", DeviceId="theme-fetcher-app", Version="3.4.0"'
+            "Authorization": f'MediaBrowser Token="{api_key}", Client="ThemeFetcher", Device="MediaServer", DeviceId="theme-fetcher-app", Version="3.5.0"'
         }
 
         for img_type in ("Primary", "Thumb", "Backdrop"):
@@ -1722,7 +1722,7 @@ def get_poster(item_id: str):
             except Exception:
                 pass
 
-    # 4. PRIO: Plex Thumbnail (nur als Fallback)
+    # 4. Plex Thumbnail
     if item.get("source") == "Plex" and item.get("plex_thumb") and cfg.get("plex_url"):
         plex_url = clean_url_input(cfg["plex_url"])
         token = cfg.get("plex_token", "").strip()
@@ -2159,7 +2159,7 @@ def get_settings_page():
         <div class="nav-back">
             <a href="/">{get_t(cfg, "back_to_lib")}</a>
         </div>
-        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v34</span></h1>
+        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v35</span></h1>
 
         <form method="post" action="/settings">
             <div class="card">
@@ -2625,7 +2625,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v34</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v35</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -2742,7 +2742,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                     <button class="modal-close" onclick="closeModal('themeModal')">&times;</button>
                 </h2>
                 
-                <div id="themeSpuerhundBanner" style="display:none; background:#192636; border:1px solid #2b4566; color:#7db2ff; padding:8px 12px; border-radius:6px; margin: 10px 0; font-size:0.85rem;"></div>
+                <div id="themeMetadataBanner" style="display:none; background:#192636; border:1px solid #2b4566; color:#7db2ff; padding:8px 12px; border-radius:6px; margin: 10px 0; font-size:0.85rem;"></div>
 
                 <div style="display:flex; gap:6px; margin: 12px 0 16px 0;">
                     <input type="text" id="themeSearchInput" placeholder="{get_t(cfg, 'modal_search_placeholder')}" style="flex:1;">
@@ -2893,7 +2893,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                     loading.style.display = 'none';
                     list.style.display = 'block';
 
-                    const banner = document.getElementById('themeSpuerhundBanner');
+                    const banner = document.getElementById('themeMetadataBanner');
                     if (data.soundtrack_info && data.soundtrack_info.display) {{
                         banner.style.display = 'block';
                         banner.innerHTML = '🎯 <strong>Erkannter Soundtrack:</strong> ' + data.soundtrack_info.display + ' <span style="color:#8b929a;">(Quelle: ' + data.soundtrack_info.source + ')</span>';
@@ -3075,9 +3075,32 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                             document.getElementById('progDown').innerText = data.new_downloaded;
                             document.getElementById('progFail').innerText = data.failed;
 
-                            if (data.total === 1 && !window.hasReloadedAfterDownload) {{
-                                window.hasReloadedAfterDownload = true;
-                                setTimeout(() => {{ window.location.reload(); }}, 1200);
+                            // Statusanzeige nach Fertigstellung
+                            if (data.current_item_id) {{
+                                const barBox = document.getElementById('prog_bar_box_' + data.current_item_id);
+                                const staticEl = document.getElementById('status_static_' + data.current_item_id);
+                                if (barBox) barBox.style.display = 'none';
+                                if (staticEl) {{
+                                    staticEl.style.display = 'block';
+                                    staticEl.innerHTML = '<span class="badge ok">✓ Vorhanden</span>' + 
+                                        (data.current_item_title ? ('<br><span class="meta" style="color:#5ce69a;">' + data.current_item_title + '</span>') : '');
+                                }}
+                                const row = document.getElementById('row_' + data.current_item_id);
+                                if (row) {{
+                                    const previewCell = row.cells[3];
+                                    if (previewCell && (!previewCell.querySelector('audio') || previewCell.innerText.includes('-'))) {{
+                                        previewCell.innerHTML = '<audio controls preload="none" style="height:32px; width:190px;"><source src="/audio/' + data.current_item_id + '" type="audio/mpeg"></audio>';
+                                    }}
+                                }}
+                            }}
+
+                            // Fortschrittskarte nach kurzer Verweildauer ausblenden (kein Seiten-Reload!)
+                            if (!window.hideProgressTimeout) {{
+                                window.hideProgressTimeout = setTimeout(() => {{
+                                    const cardEl = document.getElementById('progressCard');
+                                    if (cardEl) cardEl.style.display = 'none';
+                                    window.hideProgressTimeout = null;
+                                }}, 3500);
                             }}
                         }}
                     }}
