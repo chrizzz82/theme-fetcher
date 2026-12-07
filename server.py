@@ -418,16 +418,36 @@ def load_state() -> dict:
     if STATE_FILE.exists():
         try:
             data = json.loads(STATE_FILE.read_text(encoding="utf-8"))
-            # Bereinige Altlasten: Entferne alte 'Lokal'-Einträge und nicht mehr existierende 'old movies'-Ordner
             if "items" in data:
                 cleaned = {}
+                dedup_by_slug = {}
                 for k, v in data["items"].items():
                     if v.get("source") == "Lokal":
                         continue
                     v_dir = (v.get("dir") or "").lower()
                     if ("oldmovies" in v_dir or "old.movies" in v_dir) and not Path(v.get("dir", "")).exists():
                         continue
-                    cleaned[k] = v
+
+                    # Deduplizierung über Typ, Titel und Jahr (entfernt Altlasten mit alter ID-Syntax)
+                    t_type = v.get("type", "Film")
+                    t_slug = slugify(v.get("title", ""))
+                    t_year = str(v.get("year") or "")
+                    u_key = f"{t_type}_{t_slug}_{t_year}"
+
+                    if u_key in dedup_by_slug:
+                        prev_k, prev_v = dedup_by_slug[u_key]
+                        # Bevorzuge jf_ / plex_ IDs und Einträge, die bereits ein Theme besitzen
+                        prev_score = (10 if prev_v.get("has_theme") else 0) + (5 if str(prev_k).startswith(("jf_", "plex_")) else 0)
+                        curr_score = (10 if v.get("has_theme") else 0) + (5 if str(k).startswith(("jf_", "plex_")) else 0)
+                        if curr_score > prev_score:
+                            dedup_by_slug[u_key] = (k, {**prev_v, **v})
+                        else:
+                            dedup_by_slug[u_key] = (prev_k, {**v, **prev_v})
+                    else:
+                        dedup_by_slug[u_key] = (k, v)
+
+                for orig_k, orig_v in dedup_by_slug.values():
+                    cleaned[orig_v.get("id") or orig_k] = orig_v
                 data["items"] = cleaned
             return data
         except Exception:
@@ -648,7 +668,7 @@ def get_jellyfin_headers(api_key: str) -> dict:
     return {
         "X-Emby-Token": clean_key,
         "X-MediaBrowser-Token": clean_key,
-        "Authorization": f'MediaBrowser Token="{clean_key}", Client="ThemeFetcher", Device="MediaServer", DeviceId="theme-fetcher-app", Version="3.3.0"',
+        "Authorization": f'MediaBrowser Token="{clean_key}", Client="ThemeFetcher", Device="MediaServer", DeviceId="theme-fetcher-app", Version="3.4.0"',
         "Accept": "application/json"
     }
 
@@ -1348,11 +1368,18 @@ def search_and_download(item: dict, custom_query_or_url: Optional[str] = None, c
             "--audio-format", "mp3",
             "--audio-quality", "192K",
             "--no-playlist",
+            "--no-warnings",
+            "--no-check-certificates",
+            "--socket-timeout", "20",
+            "--extractor-args", "youtube:player_client=android,web",
             "-o", temp_template,
             chosen_video["url"]
         ]
         try:
-            res = subprocess.run(dl_cmd, capture_output=True, text=True, timeout=90)
+            if scan_progress.get("total") == 1:
+                scan_progress["percent"] = int(30 + (idx / len(candidates)) * 40)
+                scan_progress["current_step"] = f"Lade ({idx}/{len(candidates)}): {chosen_video['title'][:35]}..."
+            res = subprocess.run(dl_cmd, capture_output=True, text=True, timeout=45)
             if res.returncode != 0:
                 err_line = res.stderr.strip().splitlines()[-1] if res.stderr else "Error"
                 last_err = err_line[:80]
@@ -1362,6 +1389,9 @@ def search_and_download(item: dict, custom_query_or_url: Optional[str] = None, c
             downloaded = target_dir / "theme_temp.mp3"
             if downloaded.exists() and downloaded.stat().st_size > 1024:
                 scan_progress["item_status"][item_id] = {"status": "processing", "percent": 85, "step": "Mastering audio (Fade-in/out)..."}
+                if scan_progress.get("total") == 1:
+                    scan_progress["percent"] = 85
+                    scan_progress["current_step"] = "Mastering Audio (Fade & Lautstärke)..."
 
                 post_process_audio(downloaded, output_mp3, chosen_video.get("duration", 180), fade=fade)
                 sync_collection_theme(item, output_mp3, jf_meta_base)
@@ -1473,6 +1503,7 @@ def run_scan(scope: str = "all"):
         total_items = len(items_to_process)
         scan_progress["total"] = total_items
         jf_meta = cfg.get("jf_metadata_dir", "/jellyfin-metadata")
+        fresh_category_items = {}
 
         for idx, it in enumerate(items_to_process, 1):
             if stop_requested:
@@ -1512,10 +1543,11 @@ def run_scan(scope: str = "all"):
                 "has_theme": theme_exists,
                 "status": status_txt
             }
-            existing_same[item_id] = record
+            fresh_category_items[item_id] = record
 
-        # Speichere die bearbeitete Kategorie zusammen mit den unangetasteten anderen Kategorien ab
-        state["items"] = {**existing_other, **existing_same}
+        # Ersetze die gescannte Kategorie komplett durch die frischen Items (löscht alle alten Duplikate!)
+        if not stop_requested:
+            state["items"] = {**existing_other, **fresh_category_items}
 
         if scope == "all":
             state["folders"] = all_scanned_folders
@@ -1668,7 +1700,7 @@ def get_poster(item_id: str):
 
         img_headers = {
             "X-Emby-Token": api_key,
-            "Authorization": f'MediaBrowser Token="{api_key}", Client="ThemeFetcher", Device="MediaServer", DeviceId="theme-fetcher-app", Version="3.3.0"'
+            "Authorization": f'MediaBrowser Token="{api_key}", Client="ThemeFetcher", Device="MediaServer", DeviceId="theme-fetcher-app", Version="3.4.0"'
         }
 
         for img_type in ("Primary", "Thumb", "Backdrop"):
@@ -1939,24 +1971,30 @@ def api_download_single(
                 fade=cfg.get("audio_fade", True)
             )
             st = load_state()
+            scan_progress["processed"] = 1
+            scan_progress["percent"] = 100
             if dl_res["ok"]:
                 item["has_theme"] = True
                 item["video_id"] = dl_res["video_id"]
                 item["video_title"] = dl_res["video_title"]
                 item["status"] = dl_res["video_title"] or "Heruntergeladen"
                 scan_progress["new_downloaded"] = 1
-                scan_progress["percent"] = 100
                 scan_progress["current_step"] = f"Erfolgreich geladen: {item.get('title')}"
+                scan_progress["item_status"][item_id] = {"status": "ok", "percent": 100, "step": "Erfolgreich geladen!"}
             else:
                 item["status"] = dl_res["msg"]
                 scan_progress["failed"] = 1
-                scan_progress["percent"] = 100
                 scan_progress["current_step"] = f"Fehlgeschlagen: {dl_res['msg'][:40]}"
+                scan_progress["item_status"][item_id] = {"status": "failed", "percent": 100, "step": dl_res["msg"][:30]}
 
             st["items"][item_id] = item
             save_state(st)
         except Exception as e:
+            scan_progress["processed"] = 1
+            scan_progress["failed"] = 1
+            scan_progress["percent"] = 100
             scan_progress["current_step"] = f"Fehler: {e}"
+            scan_progress["item_status"][item_id] = {"status": "failed", "percent": 100, "step": f"Fehler: {str(e)[:30]}"}
         finally:
             scan_progress["is_running"] = False
 
@@ -2121,7 +2159,7 @@ def get_settings_page():
         <div class="nav-back">
             <a href="/">{get_t(cfg, "back_to_lib")}</a>
         </div>
-        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v33</span></h1>
+        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v34</span></h1>
 
         <form method="post" action="/settings">
             <div class="card">
@@ -2587,7 +2625,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v33</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v34</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -3036,6 +3074,11 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                             document.getElementById('progFill').style.width = '100%';
                             document.getElementById('progDown').innerText = data.new_downloaded;
                             document.getElementById('progFail').innerText = data.failed;
+
+                            if (data.total === 1 && !window.hasReloadedAfterDownload) {{
+                                window.hasReloadedAfterDownload = true;
+                                setTimeout(() => {{ window.location.reload(); }}, 1200);
+                            }}
                         }}
                     }}
                 }} catch (e) {{}}
