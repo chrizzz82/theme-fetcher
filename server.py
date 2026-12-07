@@ -103,6 +103,19 @@ DEFAULT_CONFIG = {
     "custom_bg_url": os.getenv("CUSTOM_BG_URL", "https://images.unsplash.com/photo-1536440136628-849c177e76a1?q=80&w=2025&auto=format&fit=crop")
 }
 
+
+BAD_CHANNELS = [
+    "cover", "piano", "guitar", "clip", "clips", "scene", "scenes",
+    "reaction", "review", "gameplay", "gaming", "parody", "trailer",
+    "karaoke", "bass", "edit", "status", "shorts", "fandub", "amv",
+    "compilation", "radio", "podcast", "talk"
+]
+
+GOOD_CHANNELS = [
+    "topic", "soundtrack", "records", "watertower", "sony", "hollywood",
+    "milan", "classical", "official", "universal", "disney", "paramount", "warner"
+]
+
 EXCLUDE_KEYWORDS = [
     "scene", "szene", "clip", "movieclip", "movie clip", "dialog", "dialogue", "gelaber",
     "teaser", "trailer", "ausschnitt", "interview", "making of", "featurette", "behind the scenes",
@@ -635,7 +648,7 @@ def get_jellyfin_headers(api_key: str) -> dict:
     return {
         "X-Emby-Token": clean_key,
         "X-MediaBrowser-Token": clean_key,
-        "Authorization": f'MediaBrowser Token="{clean_key}", Client="ThemeFetcher", Device="MediaServer", DeviceId="theme-fetcher-app", Version="3.2.0"',
+        "Authorization": f'MediaBrowser Token="{clean_key}", Client="ThemeFetcher", Device="MediaServer", DeviceId="theme-fetcher-app", Version="3.3.0"',
         "Accept": "application/json"
     }
 
@@ -669,9 +682,29 @@ def check_jellyfin_has_theme(jf_url: str, api_key: str, jf_raw_id: str) -> Tuple
 import re
 import requests
 
-def discover_soundtrack(title: str, orig: str = "", tmdb_id: str = "") -> dict:
+def discover_soundtrack(title: str, orig: str = "", tmdb_id: str = "", itype: str = "Film") -> dict:
     info = {"title": "", "composer": "", "source": "", "display": "", "direct_url": ""}
-    # MusicBrainz
+
+    # 1. ThemerrDB Abfrage
+    if tmdb_id:
+        scope_segment = "tv" if itype in ("Serie", "Series") else "movies"
+        try:
+            gh_host = "raw.githubusercontent" + ".com"
+            t_url = f"https://{gh_host}/LizardByte/Themerr-data/main/{scope_segment}/{tmdb_id}.json"
+            t_resp = requests.get(t_url, timeout=3)
+            if t_resp.status_code == 200:
+                t_data = t_resp.json()
+                theme_yt = t_data.get("youtube_theme_url") or t_data.get("youtube")
+                if theme_yt and str(theme_yt).startswith("http"):
+                    info["direct_url"] = str(theme_yt)
+                    info["source"] = "ThemerrDB"
+                    info["title"] = "Theme Song"
+                    info["display"] = f"{orig or title} (ThemerrDB)"
+                    return info
+        except Exception:
+            pass
+
+    # 2. MusicBrainz
     clean = re.sub(r"[^\w\s]", "", orig or title).strip()
     headers = {"User-Agent": "ThemeFetcher/1.6.0"}
     try:
@@ -733,7 +766,8 @@ def discover_soundtrack_info(item: dict) -> dict:
     info = discover_soundtrack(
         item.get("title", ""),
         item.get("original_title", ""),
-        item.get("tmdb_id", "")
+        item.get("tmdb_id", ""),
+        itype=item.get("type", "Film")
     )
     cache[item_id] = info
     save_state(state)
@@ -891,7 +925,7 @@ def fetch_jellyfin_items(url: str, api_key: str, filter_type: Optional[str] = No
         params = {
             "IncludeItemTypes": item_types,
             "Recursive": "true",
-            "Fields": "Path,ProductionYear,OriginalTitle,ImageTags,PrimaryImageAspectRatio,ProviderIds",
+            "Fields": "Path,ProductionYear,OriginalTitle,ImageTags,PrimaryImageAspectRatio,ProviderIds,Studios",
             "EnableTotalRecordCount": "true",
             "api_key": api_key.strip()
         }
@@ -916,6 +950,12 @@ def fetch_jellyfin_items(url: str, api_key: str, filter_type: Optional[str] = No
             imdb_id = p_ids.get("Imdb")
             tvdb_id = p_ids.get("Tvdb")
 
+            studios_list = item.get("Studios") or []
+            studio_name = ""
+            if studios_list and isinstance(studios_list, list):
+                s0 = studios_list[0]
+                studio_name = s0.get("Name", "") if isinstance(s0, dict) else str(s0)
+
             if item_type == "BoxSet":
                 if filter_type and filter_type != "Collection":
                     continue
@@ -933,7 +973,8 @@ def fetch_jellyfin_items(url: str, api_key: str, filter_type: Optional[str] = No
                     "has_poster": has_image,
                     "tmdb_id": tmdb_id,
                     "imdb_id": imdb_id,
-                    "tvdb_id": tvdb_id
+                    "tvdb_id": tvdb_id,
+                    "studio": studio_name
                 })
                 continue
 
@@ -969,7 +1010,8 @@ def fetch_jellyfin_items(url: str, api_key: str, filter_type: Optional[str] = No
                 "has_poster": has_image,
                 "tmdb_id": tmdb_id,
                 "imdb_id": imdb_id,
-                "tvdb_id": tvdb_id
+                "tvdb_id": tvdb_id,
+                "studio": studio_name
             })
     except Exception as e:
         print(f"[Jellyfin Fetch Fehler] {e}")
@@ -1069,6 +1111,7 @@ def build_search_queries(item: dict) -> List[str]:
     orig = (item.get("original_title") or "").strip()
     year = item.get("year")
     itype = item["type"]
+    studio = (item.get("studio") or "").strip()
     queries = []
 
     st_info = discover_soundtrack_info(item)
@@ -1099,12 +1142,20 @@ def build_search_queries(item: dict) -> List[str]:
         if orig and orig.lower() != title.lower():
             queries.append(f"ytsearch8:{orig} Main Theme Score")
     else:
-        # Filme: Strikt nach Score / Official Soundtrack suchen, um Filmszenen und Gelaber zu blocken
+        # Filme: Strikt nach Originaltitel, Score und Studio suchen (blockiert deutsches Gelaber & Fan-Uploads)
         if orig and orig.lower() != title.lower():
+            if studio:
+                queries.append(f"ytsearch10:{orig} {studio} Official Soundtrack Score")
+                queries.append(f"ytsearch8:{orig} {year or ''} {studio} Score")
             queries.append(f"ytsearch10:{orig} {year or ''} Official Soundtrack Score")
-            queries.append(f"ytsearch8:{orig} Main Title Score")
+            queries.append(f"ytsearch8:{orig} Main Title Theme Score")
+
+        if studio:
+            queries.append(f"ytsearch10:{title} {studio} Official Soundtrack Score")
+            queries.append(f"ytsearch8:{title} {year or ''} {studio} Score")
+
         queries.append(f"ytsearch10:{title} {year or ''} Official Soundtrack Score")
-        queries.append(f"ytsearch8:{title} Titelmusik Score")
+        queries.append(f"ytsearch8:{title} Soundtrack Score")
 
     return queries
 
@@ -1142,6 +1193,7 @@ def find_all_candidates(search_expr: str, blacklist: List[str], min_dur: int, ma
             else:
                 url = f"https://www.youtube.com/watch?v={vid_id}" if vid_id else ""
             lower_title = vid_title.lower()
+            lower_uploader = (uploader or "").lower()
 
             if not url or vid_id in blacklist:
                 continue
@@ -1149,16 +1201,31 @@ def find_all_candidates(search_expr: str, blacklist: List[str], min_dur: int, ma
                 continue
             if any(bad in lower_title for bad in EXCLUDE_KEYWORDS):
                 continue
+            if any(bad in lower_uploader for bad in BAD_CHANNELS):
+                continue
+
+            # Qualitäts-Scoring für saubere Soundtrack-Priorisierung
+            score = 0
+            if any(good in lower_uploader for good in GOOD_CHANNELS):
+                score += 50
+            if "- topic" in lower_uploader:
+                score += 100
+            if any(term in lower_title for term in ("official soundtrack", "official audio", "soundtrack score", "main title", "main theme", "opening theme", "end credits", "ost")):
+                score += 35
+            if "score" in lower_title:
+                score += 15
 
             candidates.append({
                 "id": vid_id or url,
                 "url": url,
                 "title": vid_title,
                 "duration": duration,
-                "uploader": uploader
+                "uploader": uploader,
+                "score": score
             })
     except Exception:
         pass
+    candidates.sort(key=lambda c: c.get("score", 0), reverse=True)
     return candidates
 
 
@@ -1601,7 +1668,7 @@ def get_poster(item_id: str):
 
         img_headers = {
             "X-Emby-Token": api_key,
-            "Authorization": f'MediaBrowser Token="{api_key}", Client="ThemeFetcher", Device="MediaServer", DeviceId="theme-fetcher-app", Version="3.2.0"'
+            "Authorization": f'MediaBrowser Token="{api_key}", Client="ThemeFetcher", Device="MediaServer", DeviceId="theme-fetcher-app", Version="3.3.0"'
         }
 
         for img_type in ("Primary", "Thumb", "Backdrop"):
@@ -1832,6 +1899,70 @@ def scan_single(
     return RedirectResponse(f"/?tab={clean_tab}&filter_status={filter_status}&q={q}", status_code=303)
 
 
+
+@app.post("/api/download-single/{item_id}")
+def api_download_single(
+    item_id: str,
+    custom_input: str = Form(""),
+    custom_title: Optional[str] = Form("")
+):
+    global scan_progress
+    state = load_state()
+    cfg = load_config()
+    item = state["items"].get(item_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="Item nicht gefunden")
+
+    def worker():
+        global scan_progress
+        scan_progress["is_running"] = True
+        scan_progress["action_type"] = "download"
+        scan_progress["current_step"] = f"Lade Theme: {item.get('title')}..."
+        scan_progress["current_item_title"] = item.get("title")
+        scan_progress["current_item_id"] = item_id
+        scan_progress["percent"] = 25
+        scan_progress["total"] = 1
+        scan_progress["processed"] = 0
+        scan_progress["new_downloaded"] = 0
+        scan_progress["failed"] = 0
+        scan_progress["queue"] = [item.get("title")]
+
+        try:
+            dl_res = search_and_download(
+                item,
+                custom_query_or_url=custom_input.strip() or None,
+                custom_title=custom_title.strip() if custom_title else None,
+                blacklist=state["blacklist"].get(item_id, []),
+                min_dur=cfg.get("min_duration_sec", 25),
+                max_dur=cfg.get("max_duration_sec", 270),
+                jf_meta_base=cfg.get("jf_metadata_dir", "/jellyfin-metadata"),
+                fade=cfg.get("audio_fade", True)
+            )
+            st = load_state()
+            if dl_res["ok"]:
+                item["has_theme"] = True
+                item["video_id"] = dl_res["video_id"]
+                item["video_title"] = dl_res["video_title"]
+                item["status"] = dl_res["video_title"] or "Heruntergeladen"
+                scan_progress["new_downloaded"] = 1
+                scan_progress["percent"] = 100
+                scan_progress["current_step"] = f"Erfolgreich geladen: {item.get('title')}"
+            else:
+                item["status"] = dl_res["msg"]
+                scan_progress["failed"] = 1
+                scan_progress["percent"] = 100
+                scan_progress["current_step"] = f"Fehlgeschlagen: {dl_res['msg'][:40]}"
+
+            st["items"][item_id] = item
+            save_state(st)
+        except Exception as e:
+            scan_progress["current_step"] = f"Fehler: {e}"
+        finally:
+            scan_progress["is_running"] = False
+
+    threading.Thread(target=worker, daemon=True).start()
+    return {"ok": True, "msg": "Download im Hintergrund gestartet"}
+
 @app.post("/replace/{item_id}")
 def replace_theme(
     item_id: str,
@@ -1990,7 +2121,7 @@ def get_settings_page():
         <div class="nav-back">
             <a href="/">{get_t(cfg, "back_to_lib")}</a>
         </div>
-        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v32</span></h1>
+        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v33</span></h1>
 
         <form method="post" action="/settings">
             <div class="card">
@@ -2258,20 +2389,26 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 <span class="meta">{it.get('source', 'Jellyfin')} • <code>{it.get('dir') or it.get('path', '')}</code></span>
                 {st_hint}
             </td>
-            <td>
+            <td style="min-width: 160px;">
                 <div id="status_box_{iid}">
-                    {badge}
-                    {sub_info}
+                    <div id="status_static_{iid}">
+                        {badge}
+                        {sub_info}
+                    </div>
+                    <div id="prog_bar_box_{iid}" style="display:none; margin-top:2px;">
+                        <span class="badge" style="background:#2563eb; color:#fff; font-size:0.7rem;">⏳ LÄDT THEME...</span>
+                        <div class="mini-bar">
+                            <div id="prog_bar_fill_{iid}" class="mini-bar-fill" style="width:0%;"></div>
+                        </div>
+                        <div id="prog_bar_txt_{iid}" style="color:#7db2ff; font-size:0.72rem; margin-top:3px;">Processing...</div>
+                    </div>
                 </div>
             </td>
             <td>{player}</td>
             <td style="white-space: nowrap;">
                 <div style="display:inline-flex; gap:4px; align-items:center;">
                     <button type="button" class="btn-sm" style="background:#5c3b99;" onclick="openThemeModal('{iid}')" title="{get_t(cfg, 'btn_select_title')}">{get_t(cfg, "btn_select")}</button>
-                    <form method="post" action="/replace/{iid}" class="inline-form" onsubmit="this.querySelector('button').innerText='⏳';">
-                        <input type="hidden" name="tab" value="{clean_tab}">
-                        <input type="hidden" name="filter_status" value="{filter_status}">
-                        <input type="hidden" name="q" value="{q}">
+                    <form onsubmit="event.preventDefault(); submitInlineDownload('{iid}', this);" class="inline-form">
                         <input type="text" name="custom_input" placeholder="{get_t(cfg, 'btn_dl_placeholder')}" style="width:115px; font-size:0.8rem; padding:4px 6px;">
                         <button type="submit" class="btn-sm" title="{get_t(cfg, 'btn_dl_title')}">▶️</button>
                     </form>
@@ -2288,15 +2425,6 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                         <button type="submit" class="btn-sm danger" title="{get_t(cfg, 'btn_delete_title')}">✕</button>
                     </form>
                 </div>
-            </td>
-            <td style="min-width: 140px; font-size: 0.8rem;" id="prog_col_{iid}">
-                <div id="prog_bar_box_{iid}" style="display:none;">
-                    <div style="background:#262a32; height:8px; border-radius:4px; overflow:hidden; margin-bottom:4px;">
-                        <div id="prog_bar_fill_{iid}" style="background:#28a745; height:100%; width:0%; transition:width 0.3s;"></div>
-                    </div>
-                    <span id="prog_bar_txt_{iid}" style="color:#7db2ff; font-size:0.75rem;">Processing...</span>
-                </div>
-                <span id="prog_static_{iid}" style="color:#7d8590;">{get_t(cfg, 'status_ready') if has_theme else get_t(cfg, 'status_missing')}</span>
             </td>
         </tr>
         """
@@ -2370,11 +2498,68 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
             audio {{ height: 32px; width: 190px; }}
             .banner {{ background: #1d4d32; color: #5ce69a; padding: 10px 16px; border-radius: 6px; margin-bottom: 16px; font-weight: 500; }}
             
-            /* PROGRESS & QUEUE CARD */
-            .progress-card {{ background: var(--card-bg); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid var(--border); border-radius: 10px; padding: 18px; margin-bottom: 18px; box-shadow: 0 8px 24px rgba(0,0,0,0.35); }}
-            .progress-bar-bg {{ background: #262a32; height: 14px; border-radius: 7px; overflow: hidden; margin: 10px 0; }}
-            .progress-bar-fill {{ background: #28a745; height: 100%; width: 0%; transition: width 0.3s ease; }}
-            .queue-box {{ background: #131519; border: 1px solid #232730; border-radius: 6px; padding: 10px; margin-top: 12px; font-size: 0.85rem; }}
+            /* HIGH-END PROGRESS & DOWNLOAD BAR */
+            @keyframes shimmer {{
+                0% {{ background-position: -200% 0; }}
+                100% {{ background-position: 200% 0; }}
+            }}
+            @keyframes pulseBorder {{
+                0%, 100% {{ border-color: rgba(59, 130, 246, 0.4); box-shadow: 0 8px 30px rgba(59, 130, 246, 0.25); }}
+                50% {{ border-color: rgba(16, 185, 129, 0.6); box-shadow: 0 8px 30px rgba(16, 185, 129, 0.35); }}
+            }}
+            .progress-card {{
+                background: rgba(12, 16, 24, 0.85);
+                backdrop-filter: blur(20px);
+                -webkit-backdrop-filter: blur(20px);
+                border: 1px solid rgba(59, 130, 246, 0.4);
+                border-radius: 12px;
+                padding: 18px 22px;
+                margin-bottom: 20px;
+                box-shadow: 0 12px 36px rgba(0,0,0,0.6);
+                animation: pulseBorder 4s infinite ease-in-out;
+            }}
+            .progress-bar-bg {{
+                background: #141820;
+                height: 14px;
+                border-radius: 7px;
+                overflow: hidden;
+                margin: 12px 0 10px 0;
+                border: 1px solid rgba(255, 255, 255, 0.08);
+                box-shadow: inset 0 2px 4px rgba(0,0,0,0.5);
+            }}
+            .progress-bar-fill {{
+                background: linear-gradient(90deg, #3b82f6 0%, #06b6d4 50%, #10b981 100%);
+                background-size: 200% 100%;
+                animation: shimmer 2.5s infinite linear;
+                height: 100%;
+                width: 0%;
+                transition: width 0.4s ease;
+                border-radius: 7px;
+                box-shadow: 0 0 14px rgba(16, 185, 129, 0.5);
+            }}
+            .queue-box {{
+                background: rgba(10, 14, 20, 0.6);
+                border: 1px solid rgba(255, 255, 255, 0.08);
+                border-radius: 8px;
+                padding: 12px;
+                margin-top: 14px;
+                font-size: 0.85rem;
+            }}
+            .mini-bar {{
+                background: #141820;
+                height: 6px;
+                border-radius: 3px;
+                overflow: hidden;
+                margin-top: 6px;
+                width: 135px;
+                border: 1px solid rgba(255, 255, 255, 0.12);
+            }}
+            .mini-bar-fill {{
+                background: linear-gradient(90deg, #3b82f6, #10b981);
+                height: 100%;
+                width: 0%;
+                transition: width 0.3s;
+            }}
             
             /* TABS */
             .tab-nav {{ display: flex; gap: 8px; margin-bottom: 14px; border-bottom: 1px solid var(--border); padding-bottom: 8px; flex-wrap: wrap; }}
@@ -2402,7 +2587,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v32</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v33</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -2505,10 +2690,9 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                         <th>{get_t(cfg, "th_status")}</th>
                         <th>{get_t(cfg, "th_preview")}</th>
                         <th>{get_t(cfg, "th_actions")}</th>
-                        <th>{get_t(cfg, "th_progress")}</th>
                     </tr>
                 </thead>
-                <tbody>{rows or f'<tr><td colspan="6" style="text-align:center; padding:30px; color:var(--text-muted);">{get_t(cfg, "no_entries", scope=scope_label)}</td></tr>'}</tbody>
+                <tbody>{rows or f'<tr><td colspan="5" style="text-align:center; padding:30px; color:var(--text-muted);">{get_t(cfg, "no_entries", scope=scope_label)}</td></tr>'}</tbody>
             </table>
         </div>
 
@@ -2681,9 +2865,14 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                     }}
 
                     if (!data.ok || !data.candidates || data.candidates.length === 0) {{
-                        list.innerHTML = '<div style=\"text-align:center; padding:20px; color:var(--text-muted);\">No matching soundtracks found. Try a different search query above!</div>';
+                        list.innerHTML = '<div style="text-align:center; padding:20px; color:var(--text-muted);">{get_t(cfg, "modal_no_matches")}</div>';
                         return;
                     }}
+
+                    window.modalCandidates = {{}};
+                    data.candidates.forEach(c => {{
+                        window.modalCandidates[c.id] = c;
+                    }});
 
                     list.innerHTML = data.candidates.map(c => `
                         <div class="candidate-row" style="padding:12px; border-bottom:1px solid #2b2f38; display:flex; flex-direction:column; gap:8px;">
@@ -2695,7 +2884,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                                         • <a href="${{c.url}}" target="_blank" rel="noopener" style="color:#7db2ff; text-decoration:none;">{get_t(cfg, "modal_open_yt")}</a>
                                     </div>
                                 </div>
-                                <button type="button" class="btn-sm success" style="padding:6px 14px; font-weight:600;" onclick="applyCandidateTheme('${{currentModalItemId}}', '${{c.url}}', '${{encodeURIComponent(c.title || \'\')}}')">{get_t(cfg, "modal_apply")}</button>
+                                <button type="button" class="btn-sm success" id="btn_apply_${{c.id}}" style="padding:6px 14px; font-weight:600;" onclick="applyCandidateById('${{c.id}}')">{get_t(cfg, "modal_apply")}</button>
                             </div>
                             
                             <div style="display:flex; align-items:center; gap:8px; background:#181b20; padding:6px 10px; border-radius:6px; border:1px solid #2d323b;">
@@ -2714,54 +2903,71 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 }} catch (e) {{
                     loading.style.display = 'none';
                     list.style.display = 'block';
-                    list.innerHTML = '<div style=\"color:#ff8585; padding:15px;\">Search error: ' + e + '</div>';
+                    list.innerHTML = '<div style="color:#ff8585; padding:15px;">{get_t(cfg, "modal_search_err")}' + e + '</div>';
                 }}
             }}
 
-            async function applyCandidateTheme(itemId, customUrl, encodedTitle) {{
-                const modal = document.getElementById('themeModal');
+            async function applyCandidateById(candidateId) {{
+                const c = (window.modalCandidates && window.modalCandidates[candidateId]) || {{}};
+                const btn = document.getElementById('btn_apply_' + candidateId);
+                if (btn) {{
+                    btn.innerText = '⏳';
+                    btn.disabled = true;
+                }}
+
+                const itemId = currentModalItemId;
                 closeModal('themeModal');
 
-                const form = document.createElement('form');
-                form.method = 'POST';
-                form.action = '/replace/' + itemId;
-                
-                const inpTab = document.createElement('input');
-                inpTab.type = 'hidden';
-                inpTab.name = 'tab';
-                inpTab.value = '{clean_tab}';
-                form.appendChild(inpTab);
+                const staticEl = document.getElementById('status_static_' + itemId);
+                const barBox = document.getElementById('prog_bar_box_' + itemId);
+                const barTxt = document.getElementById('prog_bar_txt_' + itemId);
+                if (staticEl) staticEl.style.display = 'none';
+                if (barBox) barBox.style.display = 'block';
+                if (barTxt) barTxt.innerText = 'Download gestartet...';
 
-                const inpFilter = document.createElement('input');
-                inpFilter.type = 'hidden';
-                inpFilter.name = 'filter_status';
-                inpFilter.value = '{filter_status}';
-                form.appendChild(inpFilter);
+                const fd = new FormData();
+                fd.append('custom_input', c.url || ('https://www.youtube.com/watch?v=' + candidateId));
+                fd.append('custom_title', c.title || '');
 
-                const inpQ = document.createElement('input');
-                inpQ.type = 'hidden';
-                inpQ.name = 'q';
-                inpQ.value = '{q}';
-                form.appendChild(inpQ);
-
-                const inpUrl = document.createElement('input');
-                inpUrl.type = 'hidden';
-                inpUrl.name = 'custom_input';
-                inpUrl.value = customUrl;
-                form.appendChild(inpUrl);
-
-                const inpTitle = document.createElement('input');
-                inpTitle.type = 'hidden';
-                inpTitle.name = 'custom_title';
                 try {{
-                    inpTitle.value = decodeURIComponent(encodedTitle || '');
-                }} catch(e) {{
-                    inpTitle.value = encodedTitle || '';
+                    const resp = await fetch('/api/download-single/' + itemId, {{
+                        method: 'POST',
+                        body: fd
+                    }});
+                    const card = document.getElementById('progressCard');
+                    if (card) card.style.display = 'block';
+                    pollProgress();
+                }} catch (e) {{
+                    if (barTxt) barTxt.innerText = 'Fehler: ' + e;
                 }}
-                form.appendChild(inpTitle);
+            }}
 
-                document.body.appendChild(form);
-                form.submit();
+            async function submitInlineDownload(itemId, formEl) {{
+                const inp = formEl.querySelector('input[name="custom_input"]');
+                const val = (inp ? inp.value : '').trim();
+                if (!val) return;
+
+                const staticEl = document.getElementById('status_static_' + itemId);
+                const barBox = document.getElementById('prog_bar_box_' + itemId);
+                const barTxt = document.getElementById('prog_bar_txt_' + itemId);
+                if (staticEl) staticEl.style.display = 'none';
+                if (barBox) barBox.style.display = 'block';
+                if (barTxt) barTxt.innerText = 'Download gestartet...';
+
+                const fd = new FormData();
+                fd.append('custom_input', val);
+
+                try {{
+                    const resp = await fetch('/api/download-single/' + itemId, {{
+                        method: 'POST',
+                        body: fd
+                    }});
+                    const card = document.getElementById('progressCard');
+                    if (card) card.style.display = 'block';
+                    pollProgress();
+                }} catch (e) {{
+                    if (barTxt) barTxt.innerText = 'Fehler: ' + e;
+                }}
             }}
 
             async function cancelRunningAction() {{
@@ -2794,11 +3000,11 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                             const barBox = document.getElementById('prog_bar_box_' + data.current_item_id);
                             const barFill = document.getElementById('prog_bar_fill_' + data.current_item_id);
                             const barTxt = document.getElementById('prog_bar_txt_' + data.current_item_id);
-                            const barStatic = document.getElementById('prog_static_' + data.current_item_id);
+                            const staticEl = document.getElementById('status_static_' + data.current_item_id);
                             
                             if (barBox && barFill && barTxt) {{
                                 barBox.style.display = 'block';
-                                if (barStatic) barStatic.style.display = 'none';
+                                if (staticEl) staticEl.style.display = 'none';
                                 const itemInfo = (data.item_status && data.item_status[data.current_item_id]) || {{}};
                                 const pct = itemInfo.percent || 50;
                                 barFill.style.width = pct + '%';
@@ -2824,9 +3030,9 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                         }}
                     }} else {{
                         cancelBtn.style.display = 'none';
-                        if (data.processed > 0 && data.processed === data.total) {{
+                        if (data.total > 0 && data.processed >= data.total) {{
                             card.style.display = 'block';
-                            document.getElementById('progStep').innerText = data.current_step;
+                            document.getElementById('progStep').innerText = '✓ ' + data.current_step;
                             document.getElementById('progFill').style.width = '100%';
                             document.getElementById('progDown').innerText = data.new_downloaded;
                             document.getElementById('progFail').innerText = data.failed;
