@@ -1,6 +1,90 @@
 # Changelog — Theme Fetcher
 
-All notable changes and version history for **Theme Fetcher**.
+All notable changes and complete version history for **Theme Fetcher** (v1 to v39).
+
+---
+
+## [v39] - 2026-12-07
+
+### 🎯 Live Row Status Resolution & Player Injection
+- **In-Place Status Transition:** Resolved an issue where single-item downloads remained stuck on `⏳ LOADING THEME...` after the top progress card dismissed. Active rows immediately transition to `✓ Present` upon completion with the resolved soundtrack title.
+- **Dynamic Audio Player Injection:** HTML5 audio players are dynamically rendered into the preview column upon job completion, enabling immediate playback without requiring a browser refresh.
+- **Synchronized Client/Server ID Tracking:** Paired client-side `window.activeDownloadItemId` with backend `last_completed_id` and `last_completed_title` to prevent race conditions during thread termination.
+
+### 🛡️ Multi-Tier Path & Metadata Deduplication Engine
+- **Canonical Path Matching (`deduplicate_items_dict`):** Discards duplicate entries whose media files resolve to the same physical disk directory.
+- **Normalized Title Matching:** Strips release groups, scene tags, brackets, and resolution markers before evaluating title and year equivalence.
+- **Identifier Prioritization:** Automatically prioritizes verified Jellyfin/Plex provider keys (`jf_...`, `plex_...`) over legacy synthetic hashes while retaining previously downloaded themes.
+- **Stale Path Purge:** Automatically scans and unlinks non-existent media folders from the internal database on startup and during library scans.
+
+---
+
+## [v38] - 2026-12-07
+
+### 🧹 Codebase Cleanup & Comment Purge
+- **Stripped Non-Functional Code Comments:** Removed all descriptive comments, internal notes, and redundant docstrings from `server.py`.
+- **Streamlined Execution:** Reduced script footprint to pure functional Python and FastAPI code without altering any operational features.
+
+---
+
+## [v37] - 2026-12-07
+
+### 🧹 Eradication of Legacy Directory Names
+- **Purged Hardcoded Path References:** Completely removed all hardcoded references to legacy directory names from path-resolution docstrings, fuzzy matching routines, and recursive file walks.
+- **Generic Filesystem Validation:** Refactored directory matching to evaluate filesystem mounts strictly through dynamic `Path.exists()` checks without special-cased naming exceptions.
+
+---
+
+## [v36] - 2026-12-07
+
+### 🛑 Elimination of Scan Reload Loops
+- **State-Driven Polling Engine (`wasRunning`):** Refactored `/api/progress` client polling to evaluate active execution states, preventing periodic DOM refreshes and progress card flickering when idle.
+- **Deterministic Single Reload on Scan Completion:** Library scans trigger an automated page refresh exactly once after completion to update media rows. The client remains stationary thereafter.
+- **Zero-Reload Download Workflow:** Single and batch downloads perform strictly in-place UI updates and never trigger full-page reloads.
+
+---
+
+## [v35] - 2026-12-07
+
+### 🛑 Page Reload Loop Prevention & UI Polish
+- **Removed Hard Page Refreshes:** Eliminated automated `location.reload()` calls after single downloads.
+- **Refined Status Transitions:** Progress bar displays clear real-time steps (`Searching`, `Downloading`, `Mastering Audio: EBU R128 & Fade`).
+- **Professional Refactoring:** Replaced informal slang in source comments with formal technical descriptions.
+
+---
+
+## [v34] - 2026-12-07
+
+### 🚀 Download Pipeline Hardening (25% Stall Fix)
+- **Hardened yt-dlp Parameters:** Integrated `--extractor-args "youtube:player_client=android,web"`, `--no-check-certificates`, `--no-warnings`, and `--socket-timeout 20` to prevent YouTube from terminating containerized headless downloads with HTTP 403 Forbidden.
+- **Real-Time Progress Synchronization:** Single-item background downloads report live percentage checkpoints (15% Discovery ➔ 30–70% Audio Download ➔ 85% Mastering ➔ 100% Complete).
+
+---
+
+## [v33] - 2026-12-07
+
+### 🛡️ Junk Filtering & Intelligent Candidate Scoring
+- **Uploader & Channel Filtering:** Discards channels matching keywords such as `cover`, `piano`, `guitar`, `clip`, `scene`, `reaction`, `review`, `gameplay`, `trailer`, `parody`, and `podcast`.
+- **Topic Channel & Record Label Priority:** Automated scoring boosts verified artist channels (`- Topic`) and major soundtrack labels (*WaterTower Music, Sony Classical, Hollywood Records, Milan Records, Universal*), ranking them at the top.
+- **ThemerrDB Integration:** Queries ThemerrDB via TMDb/TVDb IDs to source verified community themes directly, bypassing unstructured search queries when available.
+- **Original English Title Prioritization:** Pairs the original title with the production studio (`{orig} {studio} Official Soundtrack Score`) to avoid localized dialogue and commentary.
+- **Modern Progress Bar UI:** Redesigned download card with glassmorphism and an animated gradient shimmer bar (`linear-gradient(90deg, #3b82f6 0%, #06b6d4 50%, #10b981 100%)`).
+
+---
+
+## [v32] - 2026-12-07
+
+### 🎯 Granular Category Scans & Auto-Purge
+- **Category-Scoped Library Scans:** Added ability to trigger library scans strictly for Movies, TV Shows, or Collections individually (`/scan?scope=Film`), avoiding unnecessary multi-library scans.
+- **Stale Path Purge:** Automatically removes records referencing deleted or moved storage volumes from the internal database upon scan completion.
+
+---
+
+## [v31] - 2026-12-06
+
+### 🎨 State Preservation & Custom UI Settings
+- **Custom Background Persistence:** Added setting to configure and persist custom background wallpaper URLs across container restarts.
+- **Sticky Tab & Filter Parameters:** Switching interface languages (🇩🇪 DE / 🇬🇧 EN) retains active tabs, search queries, and status filters without resetting to the default view.
 
 ---
 
@@ -9,15 +93,9 @@ All notable changes and version history for **Theme Fetcher**.
 ### 🎬 Cinema Artwork & Glassmorphism
 - **Atmospheric Background:** Replaced generic dark background with a high-definition cinema projector and auditorium artwork.
 - **Enhanced Visibility:** Lowered dark gradient overlays from 85–95% opacity to 45–70%, making the background clearly visible.
-- **Translucent Glass Table:** Converted tables, cards, and modals to 62% frosted glass styling (`backdrop-filter: blur(16px)`), allowing the cinema theme to shine through behind media rows.
-
-### 🔇 Dialogue & Scene Blocking
-- **Soundtrack & Score Enforcement:** Automated YouTube search queries now strictly enforce `Official Soundtrack Score` and `Main Title Theme`.
-- **Extended Keyword Blacklist:** Actively blocks dialogue, scene snippets, reviews, and clutter (filtering words like `scene`, `clip`, `dialogue`, `interview`, `reaction`, `review`, `talk`, `making of`, `cover version`).
-
-### 🚫 Audio Stream Stabilization
-- **Removed SoundCloud:** Completely eliminated `scsearch` queries due to cross-origin resource sharing (CORS) and token playback blocks.
-- **YouTube Stream Fix:** Tuned `/api/candidate-stream` to use stream format `140/ba/b` paired with Android/Safari client emulation and HTTP 307 redirects to eliminate 403-Forbidden errors in the browser audio preview.
+- **Translucent Glass Table:** Converted tables, cards, and modals to frosted glass styling (`backdrop-filter: blur(16px)`), allowing the cinema theme to shine through behind media rows.
+- **Dialogue & Scene Blocking:** YouTube search queries strictly enforce `Official Soundtrack Score` and `Main Title Theme`, filtering terms like `scene`, `clip`, `dialogue`, `interview`, `reaction`, and `making of`.
+- **Audio Stream Stabilization:** Removed SoundCloud queries due to cross-origin resource sharing (CORS) blocks and hardened YouTube candidate streaming via Android client emulation.
 
 ---
 
@@ -25,19 +103,17 @@ All notable changes and version history for **Theme Fetcher**.
 
 ### 🧹 Architecture & Streamlining
 - **Removed Local Filesystem Scanner:** Completely eliminated the raw folder crawler (`scan_local_folders`). Jellyfin (and optional Plex) now act as the single source of truth for metadata.
-- **Database Auto-Purge:** The server automatically deletes legacy local scanner items and faulty directory associations (e.g. `/AC3` subfolder mismatches) upon startup and during scans.
+- **Database Auto-Purge:** The server automatically deletes legacy local scanner items and faulty directory associations upon startup.
 - **Clean Configuration UI:** Removed redundant local folder path inputs and test buttons from the settings page.
-- **Concise UI Copy:** Replaced lengthy descriptive texts with clean, direct labels across all UI components.
 
 ---
 
 ## [v28] - 2026-12-05
 
 ### 🐛 Bug Fixes & Stability
-- **Release Tag Cleaner (`clean_release_title`):** Automated filtering of scene release strings (e.g. `A Nightmare on Elm Street 7 German 1994 DVDRiP XviD-ERT` ➔ `A Nightmare on Elm Street 7 (1994)`). Strips codec tags (`1080p`, `DVDRiP`, `x264`, `AC3`, `DTS`) and release group suffixes (`-ERT`, `-POE`, `-RED`, `-Pate`).
-- **YouTube Link Normalization:** Enforced absolute URLs (`https://www.youtube.com/watch?v=...`) for all search modal results, resolving local 404 JSON errors (`{"detail": "Not Found"}`).
-- **Interactive Audio Feedback:** Play button now displays visual status icons: `⏳` during stream loading, `⏸` during active playback, and `⚠️` with tooltip if an audio stream is blocked.
-- **Eliminated Substring Matching:** Removed flawed subfolder matching logic (`d_slug in title_slug`) that erroneously assigned movies with `AC3` in their name to unrelated `/AC3` directories.
+- **Release Tag Cleaner (`clean_release_title`):** Automated filtering of scene release strings (e.g. `A Nightmare on Elm Street 7 German 1994 DVDRiP XviD-ERT` ➔ `A Nightmare on Elm Street 7 (1994)`). Strips codec tags (`1080p`, `DVDRiP`, `x264`, `AC3`, `DTS`) and release group suffixes.
+- **YouTube Link Normalization:** Enforced absolute URLs for all search modal results.
+- **Interactive Audio Feedback:** Play button displays visual status icons: `⏳` during stream loading, `⏸` during active playback, and `⚠️` with tooltip if an audio stream is blocked.
 - **Excluded Non-Media Folders:** Explicitly ignores subdirectories named `ac3`, `dts`, `cd1`, `cd2`, `disc1`, `sample`, and `subs`.
 - **Deterministic Item IDs:** Switched from runtime `hash()` to persistent `hashlib.md5()` IDs.
 
@@ -46,38 +122,35 @@ All notable changes and version history for **Theme Fetcher**.
 ## [v27] - 2026-12-05
 
 ### 🚀 OMV & Docker Multi-Mount Support
-- **OMV Mount Auto-Discovery:** Implemented `get_container_media_mounts()` to dynamically scan container root mounts (`/oldmovies`, `/filme`, `/serien`, etc.) without requiring a hardcoded `/media` structure.
-- **Fuzzy Path Segment Translation:** Automatically bridges path mismatches between Jellyfin internal paths (`/media/old.movies/...`) and container mount points (`/oldmovies/...`).
-- **Scene Directory Fix:** Resolved issue where dotted directory names (e.g. `.x264-RED`) were misidentified as files, preventing improper navigation to parent directories.
-- **Video Extension Verification:** Only true video files (`.mkv`, `.mp4`, `.avi`, `.ts`) trigger parent directory lookups.
+- **Dynamic Mount Discovery:** Implemented `get_container_media_mounts()` to dynamically scan container root mounts without requiring a single hardcoded `/media` path.
+- **Fuzzy Path Segment Translation:** Automatically bridges path mismatches between Jellyfin internal paths and container mount points.
+- **Scene Directory Fix:** Resolved issue where dotted directory names (e.g. `.x264-RED`) were misidentified as files.
 
 ---
 
 ## [v26] - 2026-12-05
 
 ### 🖼️ Direct Local Artwork Engine
-- **Local Storage Priority (Prio 1):** Poster images are now loaded directly from media directories (`poster.jpg`, `folder.jpg`, `cover.jpg`, `<film>-poster.jpg`).
+- **Local Storage Priority (Prio 1):** Poster images are loaded directly from local media directories (`poster.jpg`, `folder.jpg`, `cover.jpg`, `<film>-poster.jpg`).
 - **Zero-Latency Dashboard (0ms):** Eliminates blocking parallel Jellyfin API image requests, resolving browser timeouts and placeholder icons.
-- **Artwork Hierarchy:** 1. Local Image File ➔ 2. Local Poster Cache ➔ 3. Jellyfin/Plex API (with 3-second timeout) ➔ 4. SVG Initial Avatar Fallback.
+- **Artwork Fallback Hierarchy:** 1. Local Image File ➔ 2. Local Poster Cache ➔ 3. Jellyfin/Plex API (with 3-second timeout) ➔ 4. SVG Initial Avatar Fallback.
 
 ---
 
 ## [v25] - 2026-11-24
 
 ### 📦 Structural Refinement
-- **Strict Series Root Identification:** Series crawler identifies root television directories only, ignoring individual episode files and season folders (`Season 01`, `Staffel 2`).
-- **Metadata Folder Exclusion:** Prevents directories containing only artwork or auxiliary data (`extrafanart/`, `fanart.jpg`) from being cataloged as media items.
-- **Docker Architecture Cleanup:** Removed legacy debug endpoints and optimized container runtime footprints.
+- **Strict Series Root Identification:** Series crawler identifies root television directories only, ignoring individual episode files and season folders.
+- **Metadata Folder Exclusion:** Prevents directories containing only auxiliary artwork (`extrafanart/`, `fanart.jpg`) from being cataloged as media items.
 
 ---
 
 ## [v24] - 2026-11-21
 
-### 🎧 Audio & Spürhund Engine
+### 🎧 Audio & Metadata Engine
 - **In-Browser Audio Player:** Integrated streaming player with real-time scrub bar, play/pause controls, and time display.
 - **Mid-Track Seek (`⏩ Mid`):** Quick jump button (50% position) to quickly verify whether a candidate contains the actual theme hook.
-- **Soundtrack Spürhund:** Integrated automated queries to MusicBrainz and Wikidata to look up official soundtrack names and composers prior to searching.
-- **Visual Status Badges:** Styled indicators for status overview (`✓ Present` in emerald green, `✕ Missing` in red).
+- **Soundtrack Metadata Lookups:** Integrated automated queries to MusicBrainz and Wikidata to look up official soundtrack names and composers prior to searching.
 
 ---
 
@@ -86,7 +159,7 @@ All notable changes and version history for **Theme Fetcher**.
 ### 🌐 Localization & Themes
 - **Bilingual Support:** Language switcher (🇩🇪 DE / 🇬🇧 EN) for all settings, interface components, and progress notifications.
 - **Slate Dark UI:** Modernized interface utilizing deep slate tones and responsive modal dialogue windows.
-- **Granular Row Progress:** Real-time progress bars per media entry displaying background steps (`Searching`, `Downloading`, `Mastering`).
+- **Granular Row Progress:** Real-time progress bars per media entry displaying background steps.
 
 ---
 
