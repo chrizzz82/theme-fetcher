@@ -1351,7 +1351,7 @@ def search_and_download(item: dict, custom_query_or_url: Optional[str] = None, c
             "step": f"Downloading ({idx}/{len(candidates)}): {chosen_video['title'][:35]}..."
         }
 
-        dl_cmd = [
+        base_dl_args = [
             "yt-dlp",
             "-x",
             "--audio-format", "mp3",
@@ -1360,17 +1360,25 @@ def search_and_download(item: dict, custom_query_or_url: Optional[str] = None, c
             "--no-warnings",
             "--no-check-certificates",
             "--socket-timeout", "20",
-            "--extractor-args", "youtube:player_client=android,web",
-            "-o", temp_template,
-            chosen_video["url"]
+        ]
+        dl_attempts = [
+            base_dl_args + ["-f", "ba/b", "-o", temp_template, chosen_video["url"]],
+            base_dl_args + ["-f", "bestaudio/best", "--extractor-args", "youtube:player_client=tv,ios,web_safari,mweb", "-o", temp_template, chosen_video["url"]],
+            base_dl_args + ["--extractor-args", "youtube:player_client=default,-android_sdkless", "-o", temp_template, chosen_video["url"]],
         ]
         try:
             if scan_progress.get("total") == 1:
                 scan_progress["percent"] = int(30 + (idx / len(candidates)) * 40)
                 scan_progress["current_step"] = f"Lade ({idx}/{len(candidates)}): {chosen_video['title'][:35]}..."
-            res = subprocess.run(dl_cmd, capture_output=True, text=True, timeout=45)
-            if res.returncode != 0:
-                err_line = res.stderr.strip().splitlines()[-1] if res.stderr else "Error"
+            res = None
+            for dl_cmd in dl_attempts:
+                for old_tmp in target_dir.glob("theme_temp.*"):
+                    old_tmp.unlink(missing_ok=True)
+                res = subprocess.run(dl_cmd, capture_output=True, text=True, timeout=45)
+                if res.returncode == 0 and (target_dir / "theme_temp.mp3").exists():
+                    break
+            if not res or res.returncode != 0:
+                err_line = res.stderr.strip().splitlines()[-1] if (res and res.stderr) else "Error"
                 last_err = err_line[:80]
                 blacklist.append(chosen_video["id"])
                 continue
@@ -1748,8 +1756,6 @@ def candidate_stream(v: str):
         "140/ba/b",
         "--no-warnings",
         "--no-check-certificates",
-        "--extractor-args",
-        "youtube:player_client=android,web_safari",
         target
     ]
     try:
@@ -1761,7 +1767,7 @@ def candidate_stream(v: str):
         print(f"[Candidate Stream Fehler 1 bei {target}] {e}")
 
     try:
-        cmd_fallback = ["yt-dlp", "-g", "-f", "ba", target]
+        cmd_fallback = ["yt-dlp", "-g", "-f", "bestaudio/best", "--no-warnings", "--no-check-certificates", "--extractor-args", "youtube:player_client=tv,ios,web_safari", target]
         res_fb = subprocess.run(cmd_fallback, capture_output=True, text=True, timeout=8)
         if res_fb.returncode == 0 and res_fb.stdout.strip():
             direct_url = res_fb.stdout.strip().splitlines()[0]
@@ -2037,6 +2043,74 @@ def delete_theme(
     clean_tab = normalize_tab(tab)
     return RedirectResponse(f"/?tab={clean_tab}&filter_status={filter_status}&q={q}", status_code=303)
 
+def test_jellyfin_connection(url: str, api_key: str) -> dict:
+    url = clean_url_input(url)
+    api_key = (api_key or "").strip()
+    if not url:
+        return {"ok": False, "msg": "Please enter Jellyfin IP and port (e.g. 192.168.1.50:8096)"}
+    if not api_key:
+        return {"ok": False, "msg": "Please enter Jellyfin API Key"}
+
+    headers = get_jellyfin_headers(api_key)
+    try:
+        sys_resp = requests.get(f"{url}/System/Info", headers=headers, timeout=6)
+        server_name = "Jellyfin"
+        version = ""
+        if sys_resp.status_code == 200:
+            s_data = sys_resp.json()
+            server_name = s_data.get("ServerName", "Jellyfin")
+            version = s_data.get("Version", "")
+
+        users_resp = requests.get(f"{url}/Users", headers=headers, params={"api_key": api_key}, timeout=6)
+        if users_resp.status_code in (401, 403):
+            return {"ok": False, "msg": f"URL reachable, but API key is invalid (HTTP {users_resp.status_code})"}
+        users_resp.raise_for_status()
+        users = users_resp.json()
+
+        it_resp = requests.get(
+            f"{url}/Items",
+            headers=headers,
+            params={"IncludeItemTypes": "Movie,Series,BoxSet", "Recursive": "true", "Limit": "1", "api_key": api_key},
+            timeout=6
+        )
+        item_count = it_resp.json().get("TotalRecordCount", 0) if it_resp.status_code == 200 else 0
+
+        info_txt = f"Connected to '{server_name}' (v{version}) • {len(users)} users • {item_count} media items found!"
+        return {"ok": True, "msg": info_txt}
+    except requests.exceptions.ConnectTimeout:
+        return {"ok": False, "msg": "Connection timeout. Is Jellyfin running on this IP and port?"}
+    except requests.exceptions.ConnectionError:
+        return {"ok": False, "msg": "Connection refused. Please verify IP and port (e.g. 192.168.1.50:8096)!"}
+    except Exception as e:
+        return {"ok": False, "msg": f"Error: {str(e)}"}
+
+
+def test_plex_connection(url: str, token: str) -> dict:
+    url = clean_url_input(url)
+    token = (token or "").strip()
+    if not url:
+        return {"ok": False, "msg": "Please enter Plex IP and port (e.g. 192.168.1.50:32400)"}
+    if not token:
+        return {"ok": False, "msg": "Please enter Plex Token"}
+
+    headers = {"X-Plex-Token": token, "Accept": "application/json"}
+    try:
+        resp = requests.get(f"{url}/", headers=headers, timeout=6)
+        if resp.status_code in (401, 403):
+            return {"ok": False, "msg": "URL reachable, but Plex token is invalid!"}
+        resp.raise_for_status()
+        data = resp.json().get("MediaContainer", {})
+        friendly_name = data.get("friendlyName", "Plex Server")
+        version = data.get("version", "")
+        return {"ok": True, "msg": f"Connected to '{friendly_name}' (v{version})!"}
+    except requests.exceptions.ConnectTimeout:
+        return {"ok": False, "msg": "Connection timeout. Is Plex running on this IP and port?"}
+    except requests.exceptions.ConnectionError:
+        return {"ok": False, "msg": "Connection refused. Please verify IP and port (e.g. 192.168.1.50:32400)!"}
+    except Exception as e:
+        return {"ok": False, "msg": f"Error: {str(e)}"}
+
+
 class TestJellyfinReq(BaseModel):
     url: str
     api_key: str
@@ -2123,7 +2197,7 @@ def get_settings_page():
         <div class="nav-back">
             <a href="/">{get_t(cfg, "back_to_lib")}</a>
         </div>
-        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v39</span></h1>
+        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v41</span></h1>
 
         <form method="post" action="/settings">
             <div class="card">
@@ -2227,7 +2301,13 @@ def get_settings_page():
                         headers: {{ 'Content-Type': 'application/json' }},
                         body: JSON.stringify({{ url: url, api_key: apiKey }})
                     }});
-                    const data = await resp.json();
+                    const rawText = await resp.text();
+                    let data;
+                    try {{
+                        data = JSON.parse(rawText);
+                    }} catch (parseErr) {{
+                        throw new Error('HTTP ' + resp.status + ': ' + rawText.slice(0, 120));
+                    }}
                     resEl.className = 'test-result ' + (data.ok ? 'ok' : 'err');
                     resEl.innerText = (data.ok ? '✓ ' : '✕ ') + data.msg;
                 }} catch (e) {{
@@ -2251,7 +2331,13 @@ def get_settings_page():
                         headers: {{ 'Content-Type': 'application/json' }},
                         body: JSON.stringify({{ url: url, token: token }})
                     }});
-                    const data = await resp.json();
+                    const rawText = await resp.text();
+                    let data;
+                    try {{
+                        data = JSON.parse(rawText);
+                    }} catch (parseErr) {{
+                        throw new Error('HTTP ' + resp.status + ': ' + rawText.slice(0, 120));
+                    }}
                     resEl.className = 'test-result ' + (data.ok ? 'ok' : 'err');
                     resEl.innerText = (data.ok ? '✓ ' : '✕ ') + data.msg;
                 }} catch (e) {{
@@ -2586,7 +2672,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v39</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v41</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -3434,7 +3520,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v39</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v41</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -4254,7 +4340,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v39</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v41</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
