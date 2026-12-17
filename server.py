@@ -1,4 +1,5 @@
 import hashlib
+import html
 import os
 import json
 import re
@@ -859,6 +860,9 @@ def discover_soundtrack_info(item: dict) -> dict:
     item_id = item.get("id", "")
     cached = cache.get(item_id)
     if cached and (cached.get("source") or (not item.get("imdb_id") and not item.get("tmdb_id"))):
+        if cached.get("resolved_orig_title") and item_id in state.get("items", {}) and not state["items"][item_id].get("original_title"):
+            state["items"][item_id]["original_title"] = cached["resolved_orig_title"]
+            save_state(state)
         return cached
     info = discover_soundtrack(
         item.get("title", ""),
@@ -868,6 +872,8 @@ def discover_soundtrack_info(item: dict) -> dict:
         itype=item.get("type", "Film")
     )
     cache[item_id] = info
+    if info.get("resolved_orig_title") and item_id in state.get("items", {}) and not state["items"][item_id].get("original_title"):
+        state["items"][item_id]["original_title"] = info["resolved_orig_title"]
     save_state(state)
     return info
 
@@ -1254,6 +1260,18 @@ def build_search_queries(item: dict) -> List[str]:
             clean_de = re.sub(r"\b(collection|reihe|sammlung|filmreihe)\b", "", title, flags=re.IGNORECASE).strip()
             queries.append(f"ytsearch8:{clean_de or title} Main Theme Score")
     else:
+        is_classic = False
+        try:
+            if year and int(str(year)[:4]) < 1995:
+                is_classic = True
+        except Exception:
+            pass
+
+        if is_classic:
+            queries.append(f"ytsearch10:Theme from {primary} {year or ''}".strip())
+            queries.append(f"ytsearch10:{primary} Main Title {year or ''}".strip())
+            queries.append(f"ytsearch8:{primary} Opening Credits Theme")
+
         if studio:
             queries.append(f"ytsearch10:{primary} {studio} Official Soundtrack Score")
             queries.append(f"ytsearch8:{primary} {year or ''} {studio} Score")
@@ -1634,6 +1652,9 @@ def run_scan(scope: str = "all"):
                 "has_theme": theme_exists,
                 "status": status_txt
             }
+            if existing.get("manual_orig_title") and existing.get("original_title"):
+                record["original_title"] = existing["original_title"]
+                record["manual_orig_title"] = True
             fresh_category_items[item_id] = record
 
         if not stop_requested:
@@ -2244,6 +2265,27 @@ def api_test_jellyfin(data: TestJellyfinReq):
 def api_test_plex(data: TestPlexReq):
     return test_plex_connection(data.url, data.token)
 
+class UpdateOrigTitleReq(BaseModel):
+    original_title: str = ""
+
+@app.post("/api/update-orig-title/{item_id}")
+def api_update_orig_title(item_id: str, data: UpdateOrigTitleReq):
+    state = load_state()
+    items = state.get("items", {})
+    if item_id not in items:
+        return {"ok": False, "msg": "Item not found"}
+    new_orig = (data.original_title or "").strip()
+    if new_orig:
+        items[item_id]["original_title"] = new_orig
+        items[item_id]["manual_orig_title"] = True
+    else:
+        items[item_id]["original_title"] = ""
+        items[item_id].pop("manual_orig_title", None)
+    if "soundtrack_cache" in state and item_id in state["soundtrack_cache"]:
+        del state["soundtrack_cache"][item_id]
+    save_state(state)
+    return {"ok": True, "original_title": new_orig}
+
 @app.get("/set-language")
 def set_language(lang: str = "en", tab: str = "movies", filter_status: str = "all", q: str = ""):
     cfg = load_config()
@@ -2314,7 +2356,7 @@ def get_settings_page():
         <div class="nav-back">
             <a href="/">{get_t(cfg, "back_to_lib")}</a>
         </div>
-        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v44</span></h1>
+        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v46</span></h1>
 
         <form method="post" action="/settings">
             <div class="card">
@@ -2533,7 +2575,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     if q:
         items = [
             i for i in items
-            if q.lower() in i.get("title", "").lower() or q.lower() in (i.get("original_title") or "").lower()
+            if q.lower() in i.get("title", "").lower() or q.lower() in (i.get("original_title") or "").lower() or q.lower() in (st_cache.get(i.get("id", ""), {}).get("resolved_orig_title") or "").lower()
         ]
     if filter_status == "missing":
         items = [i for i in items if not i.get("has_theme")]
@@ -2552,9 +2594,10 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
         c_info = st_cache.get(iid)
         if c_info and c_info.get("display"):
             st_hint = f"<div style='font-size:0.75rem; color:#7db2ff; margin-top:2px;'>🎯 {c_info['display']} <span style='color:#8b929a;'>({c_info.get('source')})</span></div>"
+        orig_val = (it.get("original_title") or (c_info.get("resolved_orig_title") if c_info else "") or "").strip()
         orig_hint = (
-            f" <small style='color:#7d8590;'>[{it['original_title']}]</small>"
-            if it.get("original_title") and it["original_title"].lower() != it["title"].lower()
+            f" <small style='color:#9aa4b2; font-weight:normal;'>[{orig_val}]</small>"
+            if orig_val and orig_val.lower() != it["title"].lower()
             else ""
         )
 
@@ -2587,7 +2630,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 <img src="/poster/{iid}" style="width: 44px; height: 64px; object-fit: cover; border-radius: 4px; display: block;" loading="lazy" alt="Cover">
             </td>
             <td>
-                <strong>{it['title']}</strong>{orig_hint} <small>({it.get('year') or '-'})</small><br>
+                <strong>{it['title']}</strong><span id="orig_wrap_{iid}" data-orig="{html.escape(orig_val, quote=True)}" data-title="{html.escape(it['title'], quote=True)}">{orig_hint}</span><button type="button" onclick="editOrigTitle('{iid}')" title="Originaltitel bearbeiten / Edit original title" style="background:none; border:none; color:#7d8590; cursor:pointer; padding:0 3px; font-size:0.76rem; vertical-align:middle;">✏️</button> <small>({it.get('year') or '-'})</small><br>
                 <span class="meta">{it.get('source', 'Jellyfin')} • <code>{it.get('dir') or it.get('path', '')}</code></span>
                 {st_hint}
             </td>
@@ -2789,7 +2832,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v44</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v46</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -3138,6 +3181,37 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 }}
             }}
 
+            async function editOrigTitle(itemId) {{
+                const wrap = document.getElementById('orig_wrap_' + itemId);
+                if (!wrap) return;
+                const currentOrig = wrap.getAttribute('data-orig') || '';
+                const localTitle = wrap.getAttribute('data-title') || '';
+                const nextVal = prompt('Originaltitel eingeben (leer lassen zum Zurücksetzen):', currentOrig);
+                if (nextVal === null) return;
+                const cleaned = nextVal.trim();
+                try {{
+                    const resp = await fetch('/api/update-orig-title/' + encodeURIComponent(itemId), {{
+                        method: 'POST',
+                        headers: {{ 'Content-Type': 'application/json' }},
+                        body: JSON.stringify({{ original_title: cleaned }})
+                    }});
+                    const data = await resp.json();
+                    if (data.ok) {{
+                        const saved = (data.original_title || '').trim();
+                        wrap.setAttribute('data-orig', saved);
+                        if (saved && saved.toLowerCase() !== localTitle.toLowerCase()) {{
+                            wrap.innerHTML = ' <small style="color:#9aa4b2; font-weight:normal;">[' + saved.replace(/</g, '&lt;').replace(/>/g, '&gt;') + ']</small>';
+                        }} else {{
+                            wrap.innerHTML = '';
+                        }}
+                    }} else {{
+                        alert(data.msg || 'Fehler beim Speichern');
+                    }}
+                }} catch (e) {{
+                    alert('Request failed: ' + e);
+                }}
+            }}
+
             async function applyCandidateById(candidateId) {{
                 const c = (window.modalCandidates && window.modalCandidates[candidateId]) || {{}};
                 const btn = document.getElementById('btn_apply_' + candidateId);
@@ -3381,7 +3455,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     if q:
         items = [
             i for i in items
-            if q.lower() in i.get("title", "").lower() or q.lower() in (i.get("original_title") or "").lower()
+            if q.lower() in i.get("title", "").lower() or q.lower() in (i.get("original_title") or "").lower() or q.lower() in (st_cache.get(i.get("id", ""), {}).get("resolved_orig_title") or "").lower()
         ]
     if filter_status == "missing":
         items = [i for i in items if not i.get("has_theme")]
@@ -3400,9 +3474,10 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
         c_info = st_cache.get(iid)
         if c_info and c_info.get("display"):
             st_hint = f"<div style='font-size:0.75rem; color:#7db2ff; margin-top:2px;'>🎯 {c_info['display']} <span style='color:#8b929a;'>({c_info.get('source')})</span></div>"
+        orig_val = (it.get("original_title") or (c_info.get("resolved_orig_title") if c_info else "") or "").strip()
         orig_hint = (
-            f" <small style='color:#7d8590;'>[{it['original_title']}]</small>"
-            if it.get("original_title") and it["original_title"].lower() != it["title"].lower()
+            f" <small style='color:#9aa4b2; font-weight:normal;'>[{orig_val}]</small>"
+            if orig_val and orig_val.lower() != it["title"].lower()
             else ""
         )
 
@@ -3435,7 +3510,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 <img src="/poster/{iid}" style="width: 44px; height: 64px; object-fit: cover; border-radius: 4px; display: block;" loading="lazy" alt="Cover">
             </td>
             <td>
-                <strong>{it['title']}</strong>{orig_hint} <small>({it.get('year') or '-'})</small><br>
+                <strong>{it['title']}</strong><span id="orig_wrap_{iid}" data-orig="{html.escape(orig_val, quote=True)}" data-title="{html.escape(it['title'], quote=True)}">{orig_hint}</span><button type="button" onclick="editOrigTitle('{iid}')" title="Originaltitel bearbeiten / Edit original title" style="background:none; border:none; color:#7d8590; cursor:pointer; padding:0 3px; font-size:0.76rem; vertical-align:middle;">✏️</button> <small>({it.get('year') or '-'})</small><br>
                 <span class="meta">{it.get('source', 'Jellyfin')} • <code>{it.get('dir') or it.get('path', '')}</code></span>
                 {st_hint}
             </td>
@@ -3637,7 +3712,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v44</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v46</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -3954,6 +4029,37 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                     loading.style.display = 'none';
                     list.style.display = 'block';
                     list.innerHTML = '<div style="color:#ff8585; padding:15px;">{get_t(cfg, "modal_search_err")}' + e + '</div>';
+                }}
+            }}
+
+            async function editOrigTitle(itemId) {{
+                const wrap = document.getElementById('orig_wrap_' + itemId);
+                if (!wrap) return;
+                const currentOrig = wrap.getAttribute('data-orig') || '';
+                const localTitle = wrap.getAttribute('data-title') || '';
+                const nextVal = prompt('Originaltitel eingeben (leer lassen zum Zurücksetzen):', currentOrig);
+                if (nextVal === null) return;
+                const cleaned = nextVal.trim();
+                try {{
+                    const resp = await fetch('/api/update-orig-title/' + encodeURIComponent(itemId), {{
+                        method: 'POST',
+                        headers: {{ 'Content-Type': 'application/json' }},
+                        body: JSON.stringify({{ original_title: cleaned }})
+                    }});
+                    const data = await resp.json();
+                    if (data.ok) {{
+                        const saved = (data.original_title || '').trim();
+                        wrap.setAttribute('data-orig', saved);
+                        if (saved && saved.toLowerCase() !== localTitle.toLowerCase()) {{
+                            wrap.innerHTML = ' <small style="color:#9aa4b2; font-weight:normal;">[' + saved.replace(/</g, '&lt;').replace(/>/g, '&gt;') + ']</small>';
+                        }} else {{
+                            wrap.innerHTML = '';
+                        }}
+                    }} else {{
+                        alert(data.msg || 'Fehler beim Speichern');
+                    }}
+                }} catch (e) {{
+                    alert('Request failed: ' + e);
                 }}
             }}
 
@@ -4201,7 +4307,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     if q:
         items = [
             i for i in items
-            if q.lower() in i.get("title", "").lower() or q.lower() in (i.get("original_title") or "").lower()
+            if q.lower() in i.get("title", "").lower() or q.lower() in (i.get("original_title") or "").lower() or q.lower() in (st_cache.get(i.get("id", ""), {}).get("resolved_orig_title") or "").lower()
         ]
     if filter_status == "missing":
         items = [i for i in items if not i.get("has_theme")]
@@ -4220,9 +4326,10 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
         c_info = st_cache.get(iid)
         if c_info and c_info.get("display"):
             st_hint = f"<div style='font-size:0.75rem; color:#7db2ff; margin-top:2px;'>🎯 {c_info['display']} <span style='color:#8b929a;'>({c_info.get('source')})</span></div>"
+        orig_val = (it.get("original_title") or (c_info.get("resolved_orig_title") if c_info else "") or "").strip()
         orig_hint = (
-            f" <small style='color:#7d8590;'>[{it['original_title']}]</small>"
-            if it.get("original_title") and it["original_title"].lower() != it["title"].lower()
+            f" <small style='color:#9aa4b2; font-weight:normal;'>[{orig_val}]</small>"
+            if orig_val and orig_val.lower() != it["title"].lower()
             else ""
         )
 
@@ -4255,7 +4362,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 <img src="/poster/{iid}" style="width: 44px; height: 64px; object-fit: cover; border-radius: 4px; display: block;" loading="lazy" alt="Cover">
             </td>
             <td>
-                <strong>{it['title']}</strong>{orig_hint} <small>({it.get('year') or '-'})</small><br>
+                <strong>{it['title']}</strong><span id="orig_wrap_{iid}" data-orig="{html.escape(orig_val, quote=True)}" data-title="{html.escape(it['title'], quote=True)}">{orig_hint}</span><button type="button" onclick="editOrigTitle('{iid}')" title="Originaltitel bearbeiten / Edit original title" style="background:none; border:none; color:#7d8590; cursor:pointer; padding:0 3px; font-size:0.76rem; vertical-align:middle;">✏️</button> <small>({it.get('year') or '-'})</small><br>
                 <span class="meta">{it.get('source', 'Jellyfin')} • <code>{it.get('dir') or it.get('path', '')}</code></span>
                 {st_hint}
             </td>
@@ -4457,7 +4564,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v44</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v46</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -4774,6 +4881,37 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                     loading.style.display = 'none';
                     list.style.display = 'block';
                     list.innerHTML = '<div style="color:#ff8585; padding:15px;">{get_t(cfg, "modal_search_err")}' + e + '</div>';
+                }}
+            }}
+
+            async function editOrigTitle(itemId) {{
+                const wrap = document.getElementById('orig_wrap_' + itemId);
+                if (!wrap) return;
+                const currentOrig = wrap.getAttribute('data-orig') || '';
+                const localTitle = wrap.getAttribute('data-title') || '';
+                const nextVal = prompt('Originaltitel eingeben (leer lassen zum Zurücksetzen):', currentOrig);
+                if (nextVal === null) return;
+                const cleaned = nextVal.trim();
+                try {{
+                    const resp = await fetch('/api/update-orig-title/' + encodeURIComponent(itemId), {{
+                        method: 'POST',
+                        headers: {{ 'Content-Type': 'application/json' }},
+                        body: JSON.stringify({{ original_title: cleaned }})
+                    }});
+                    const data = await resp.json();
+                    if (data.ok) {{
+                        const saved = (data.original_title || '').trim();
+                        wrap.setAttribute('data-orig', saved);
+                        if (saved && saved.toLowerCase() !== localTitle.toLowerCase()) {{
+                            wrap.innerHTML = ' <small style="color:#9aa4b2; font-weight:normal;">[' + saved.replace(/</g, '&lt;').replace(/>/g, '&gt;') + ']</small>';
+                        }} else {{
+                            wrap.innerHTML = '';
+                        }}
+                    }} else {{
+                        alert(data.msg || 'Fehler beim Speichern');
+                    }}
+                }} catch (e) {{
+                    alert('Request failed: ' + e);
                 }}
             }}
 
