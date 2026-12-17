@@ -718,8 +718,56 @@ def check_jellyfin_has_theme(jf_url: str, api_key: str, jf_raw_id: str) -> Tuple
 import re
 import requests
 
-def discover_soundtrack(title: str, orig: str = "", tmdb_id: str = "", itype: str = "Film") -> dict:
-    info = {"title": "", "composer": "", "source": "", "display": "", "direct_url": ""}
+def query_wikidata_by_ids(imdb_id: str = "", tmdb_id: str = "", itype: str = "Film") -> Tuple[str, str]:
+    clean_imdb = re.sub(r"[^a-zA-Z0-9]", "", str(imdb_id or ""))
+    clean_tmdb = re.sub(r"[^0-9]", "", str(tmdb_id or ""))
+    clauses = []
+    if clean_imdb:
+        clauses.append(f'{{ ?item wdt:P345 "{clean_imdb}". }}')
+    if clean_tmdb:
+        tmdb_prop = "P4983" if itype in ("Serie", "Series") else "P4947"
+        clauses.append(f'{{ ?item wdt:{tmdb_prop} "{clean_tmdb}". }}')
+    if not clauses:
+        return "", ""
+    where_clause = " UNION ".join(clauses)
+    sparql = (
+        "SELECT ?composerLabel ?origTitle ?enLabel WHERE { "
+        + where_clause
+        + " OPTIONAL { ?item wdt:P86 ?composer. } "
+        + " OPTIONAL { ?item wdt:P1476 ?origTitle. } "
+        + ' OPTIONAL { ?item rdfs:label ?enLabel . FILTER(LANG(?enLabel) = "en") } '
+        + ' SERVICE wikibase:label { bd:serviceParam wikibase:language "en,de". } '
+        + "} LIMIT 3"
+    )
+    try:
+        r = requests.get(
+            "https://query.wikidata.org/sparql",
+            params={"query": sparql, "format": "json"},
+            headers={"User-Agent": "ThemeFetcher/1.6.0", "Accept": "application/sparql-results+json"},
+            timeout=4
+        )
+        if r.status_code == 200:
+            bindings = r.json().get("results", {}).get("bindings", [])
+            composer = ""
+            orig_title = ""
+            for b in bindings:
+                if not composer and b.get("composerLabel", {}).get("value"):
+                    c_val = b["composerLabel"]["value"]
+                    if not re.match(r"^Q\d+$", c_val):
+                        composer = c_val
+                if not orig_title:
+                    orig_title = (
+                        b.get("origTitle", {}).get("value")
+                        or b.get("enLabel", {}).get("value")
+                        or ""
+                    )
+            return composer, orig_title
+    except Exception:
+        pass
+    return "", ""
+
+def discover_soundtrack(title: str, orig: str = "", tmdb_id: str = "", imdb_id: str = "", itype: str = "Film") -> dict:
+    info = {"title": "", "composer": "", "source": "", "display": "", "direct_url": "", "resolved_orig_title": ""}
 
     if tmdb_id:
         scope_segment = "tv" if itype in ("Serie", "Series") else "movies"
@@ -739,7 +787,19 @@ def discover_soundtrack(title: str, orig: str = "", tmdb_id: str = "", itype: st
         except Exception:
             pass
 
-    clean = re.sub(r"[^\w\s]", "", orig or title).strip()
+    if imdb_id or tmdb_id:
+        wd_comp, wd_orig = query_wikidata_by_ids(imdb_id=imdb_id, tmdb_id=tmdb_id, itype=itype)
+        if wd_orig:
+            info["resolved_orig_title"] = wd_orig
+        if wd_comp:
+            info["composer"] = wd_comp
+            info["title"] = "Soundtrack"
+            info["source"] = "Wikidata (ID)"
+            info["display"] = f"{wd_comp} - Soundtrack"
+            return info
+
+    effective_title = orig or info["resolved_orig_title"] or title
+    clean = re.sub(r"[^\w\s]", "", effective_title).strip()
     headers = {"User-Agent": "ThemeFetcher/1.6.0"}
     try:
         url = "https://musicbrainz.org/ws/2/release-group"
@@ -761,7 +821,7 @@ def discover_soundtrack(title: str, orig: str = "", tmdb_id: str = "", itype: st
 
     try:
         w_url = "https://www.wikidata.org/w/api.php"
-        wp = {"action": "wbsearchentities", "search": clean, "language": "de", "format": "json", "limit": "3"}
+        wp = {"action": "wbsearchentities", "search": clean, "language": "en", "format": "json", "limit": "3"}
         wr = requests.get(w_url, params=wp, timeout=3)
         if wr.status_code == 200:
             for ent in wr.json().get("search", []):
@@ -774,15 +834,16 @@ def discover_soundtrack(title: str, orig: str = "", tmdb_id: str = "", itype: st
                         if cl:
                             comp_id = cl[0].get("mainsnak", {}).get("datavalue", {}).get("value", {}).get("id")
                             if comp_id:
-                                lp = {"action": "wbgetentities", "ids": comp_id, "props": "labels", "languages": "de", "format": "json"}
+                                lp = {"action": "wbgetentities", "ids": comp_id, "props": "labels", "languages": "en,de", "format": "json"}
                                 lr = requests.get(w_url, params=lp, timeout=3)
                                 if lr.status_code == 200:
-                                    lbl = lr.json().get("entities", {}).get(comp_id, {}).get("labels", {}).get("de", {}).get("value")
+                                    labels = lr.json().get("entities", {}).get(comp_id, {}).get("labels", {})
+                                    lbl = labels.get("en", {}).get("value") or labels.get("de", {}).get("value")
                                     if lbl:
                                         info["composer"] = lbl
-                                        info["title"] = "Titelmusik"
+                                        info["title"] = "Soundtrack"
                                         info["source"] = "Wikidata"
-                                        info["display"] = f"{lbl} - Titelmusik"
+                                        info["display"] = f"{lbl} - Soundtrack"
                                         return info
     except Exception:
         pass
@@ -793,12 +854,14 @@ def discover_soundtrack_info(item: dict) -> dict:
     state = load_state()
     cache = state.setdefault("soundtrack_cache", {})
     item_id = item.get("id", "")
-    if item_id in cache:
-        return cache[item_id]
+    cached = cache.get(item_id)
+    if cached and (cached.get("source") or (not item.get("imdb_id") and not item.get("tmdb_id"))):
+        return cached
     info = discover_soundtrack(
         item.get("title", ""),
         item.get("original_title", ""),
         item.get("tmdb_id", ""),
+        imdb_id=item.get("imdb_id", ""),
         itype=item.get("type", "Film")
     )
     cache[item_id] = info
@@ -1057,7 +1120,7 @@ def fetch_plex_items(url: str, token: str, filter_type: Optional[str] = None) ->
                 continue
 
             scanned_folders.append(f"🍿 Plex Library: '{sec_title}' ({sec_type})")
-            items_resp = requests.get(f"{url}/library/sections/{sec_id}/all", headers=headers, timeout=25)
+            items_resp = requests.get(f"{url}/library/sections/{sec_id}/all?includeGuids=1", headers=headers, timeout=25)
             items_data = items_resp.json().get("MediaContainer", {})
 
             for video in items_data.get("Metadata", []):
@@ -1068,6 +1131,26 @@ def fetch_plex_items(url: str, token: str, filter_type: Optional[str] = None) ->
 
                 vtitle = video.get("title", "Unbekannt")
                 thumb = video.get("thumb")
+
+                tmdb_id = ""
+                imdb_id = ""
+                tvdb_id = ""
+                for g_obj in (video.get("Guid") or []):
+                    g_val = str(g_obj.get("id") or "")
+                    if g_val.startswith("imdb://"):
+                        imdb_id = g_val.split("imdb://", 1)[1].split("?")[0]
+                    elif g_val.startswith("tmdb://"):
+                        tmdb_id = g_val.split("tmdb://", 1)[1].split("?")[0]
+                    elif g_val.startswith("tvdb://"):
+                        tvdb_id = g_val.split("tvdb://", 1)[1].split("?")[0]
+                if not imdb_id and not tmdb_id:
+                    legacy_guid = str(video.get("guid") or "")
+                    m_imdb = re.search(r"imdb://(tt\d+)", legacy_guid)
+                    m_tmdb = re.search(r"themoviedb://(\d+)", legacy_guid)
+                    if m_imdb:
+                        imdb_id = m_imdb.group(1)
+                    if m_tmdb:
+                        tmdb_id = m_tmdb.group(1)
 
                 media_parts = video.get("Media", [{}])[0].get("Part", [{}])
                 file_path = media_parts[0].get("file") if media_parts else None
@@ -1093,7 +1176,10 @@ def fetch_plex_items(url: str, token: str, filter_type: Optional[str] = None) ->
                     "year": video.get("year"),
                     "dir": str(p),
                     "raw_path": file_path,
-                    "has_poster": bool(thumb)
+                    "has_poster": bool(thumb),
+                    "tmdb_id": tmdb_id,
+                    "imdb_id": imdb_id,
+                    "tvdb_id": tvdb_id
                 })
 
             if not filter_type or filter_type == "Collection":
@@ -1125,13 +1211,16 @@ def fetch_plex_items(url: str, token: str, filter_type: Optional[str] = None) ->
 
 def build_search_queries(item: dict) -> List[str]:
     title = item["title"].strip()
-    orig = (item.get("original_title") or "").strip()
     year = item.get("year")
     itype = item["type"]
     studio = (item.get("studio") or "").strip()
     queries = []
 
     st_info = discover_soundtrack_info(item)
+    orig = (item.get("original_title") or st_info.get("resolved_orig_title") or "").strip()
+    primary = orig if orig else title
+    has_distinct_orig = bool(orig and orig.lower() != title.lower())
+
     composer = st_info.get("composer", "")
     exact_song = st_info.get("title", "")
     direct_url = st_info.get("direct_url", "")
@@ -1140,42 +1229,42 @@ def build_search_queries(item: dict) -> List[str]:
         queries.append(direct_url)
 
     if composer and exact_song:
-        queries.append(f"ytsearch10:{composer} {exact_song} {title} Official Soundtrack")
+        queries.append(f"ytsearch10:{composer} {exact_song} {primary} Official Soundtrack")
         queries.append(f"ytsearch8:{composer} {exact_song} Official Audio")
     elif composer:
-        queries.append(f"ytsearch10:{composer} {title} Official Soundtrack Score")
-        queries.append(f"ytsearch8:{composer} {orig or title} Main Theme Score")
+        queries.append(f"ytsearch10:{composer} {primary} Official Soundtrack Score")
+        queries.append(f"ytsearch8:{composer} {primary} Main Theme Score")
+        if has_distinct_orig:
+            queries.append(f"ytsearch8:{composer} {title} Official Soundtrack Score")
     elif exact_song:
-        queries.append(f"ytsearch10:{title} {exact_song} Soundtrack")
+        queries.append(f"ytsearch10:{primary} {exact_song} Soundtrack")
 
     if itype == "Serie":
-        queries.append(f"ytsearch10:{title} Opening Theme Song Official")
+        queries.append(f"ytsearch10:{primary} Opening Theme Song Official")
+        queries.append(f"ytsearch8:{primary} TV Theme Song Official")
         queries.append(f"ytsearch8:{title} Intro Titelmelodie Soundtrack")
-        if orig and orig.lower() != title.lower():
-            queries.append(f"ytsearch10:{orig} TV Theme Song Official")
     elif itype == "Collection":
-        clean_col = re.sub(r"\b(collection|reihe|sammlung|filmreihe)\b", "", title, flags=re.IGNORECASE).strip()
-        queries.append(f"ytsearch10:{clean_col or title} Main Theme Soundtrack Score")
-        if orig and orig.lower() != title.lower():
-            queries.append(f"ytsearch8:{orig} Main Theme Score")
+        clean_prim = re.sub(r"\b(collection|reihe|sammlung|filmreihe)\b", "", primary, flags=re.IGNORECASE).strip()
+        queries.append(f"ytsearch10:{clean_prim or primary} Main Theme Soundtrack Score")
+        if has_distinct_orig:
+            clean_de = re.sub(r"\b(collection|reihe|sammlung|filmreihe)\b", "", title, flags=re.IGNORECASE).strip()
+            queries.append(f"ytsearch8:{clean_de or title} Main Theme Score")
     else:
-        if orig and orig.lower() != title.lower():
-            if studio:
-                queries.append(f"ytsearch10:{orig} {studio} Official Soundtrack Score")
-                queries.append(f"ytsearch8:{orig} {year or ''} {studio} Score")
-            queries.append(f"ytsearch10:{orig} {year or ''} Official Soundtrack Score")
-            queries.append(f"ytsearch8:{orig} Main Title Theme Score")
-
         if studio:
-            queries.append(f"ytsearch10:{title} {studio} Official Soundtrack Score")
-            queries.append(f"ytsearch8:{title} {year or ''} {studio} Score")
+            queries.append(f"ytsearch10:{primary} {studio} Official Soundtrack Score")
+            queries.append(f"ytsearch8:{primary} {year or ''} {studio} Score")
+        queries.append(f"ytsearch10:{primary} {year or ''} Official Soundtrack Score")
+        queries.append(f"ytsearch8:{primary} Main Title Theme Score")
 
-        queries.append(f"ytsearch10:{title} {year or ''} Official Soundtrack Score")
-        queries.append(f"ytsearch8:{title} Soundtrack Score")
+        if has_distinct_orig:
+            if studio:
+                queries.append(f"ytsearch8:{title} {studio} Official Soundtrack Score")
+            queries.append(f"ytsearch8:{title} {year or ''} Official Soundtrack Score")
+            queries.append(f"ytsearch8:{title} Soundtrack Score")
 
     return queries
 
-def find_all_candidates(search_expr: str, blacklist: List[str], min_dur: int, max_dur: int) -> List[dict]:
+def find_all_candidates(search_expr: str, blacklist: List[str], min_dur: int, max_dur: int, orig_title: str = "", local_title: str = "") -> List[dict]:
     cmd = [
         "yt-dlp",
         search_expr,
@@ -1228,6 +1317,10 @@ def find_all_candidates(search_expr: str, blacklist: List[str], min_dur: int, ma
                 score += 35
             if "score" in lower_title:
                 score += 15
+            if orig_title and len(orig_title.strip()) >= 3 and orig_title.strip().lower() in lower_title:
+                score += 40
+            elif local_title and len(local_title.strip()) >= 3 and local_title.strip().lower() in lower_title:
+                score += 20
 
             candidates.append({
                 "id": vid_id or url,
@@ -1333,7 +1426,7 @@ def search_and_download(item: dict, custom_query_or_url: Optional[str] = None, c
             else build_search_queries(item)
         )
         for expr in search_list:
-            cands = find_all_candidates(expr, blacklist, min_dur, max_dur)
+            cands = find_all_candidates(expr, blacklist, min_dur, max_dur, orig_title=item.get("original_title", ""), local_title=item.get("title", ""))
             if cands:
                 candidates.extend(cands)
                 if len(candidates) >= 5:
@@ -1814,7 +1907,7 @@ def api_theme_candidates(item_id: str, q: Optional[str] = None):
     for expr in search_exprs:
         if expr.startswith("http"):
             continue
-        cands = find_all_candidates(expr, blacklist, min_dur, max_dur)
+        cands = find_all_candidates(expr, blacklist, min_dur, max_dur, orig_title=item.get("original_title", ""), local_title=item.get("title", ""))
         for c in cands:
             cid = c.get("id")
             if cid and cid not in seen_ids:
@@ -2197,7 +2290,7 @@ def get_settings_page():
         <div class="nav-back">
             <a href="/">{get_t(cfg, "back_to_lib")}</a>
         </div>
-        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v41</span></h1>
+        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v42</span></h1>
 
         <form method="post" action="/settings">
             <div class="card">
@@ -2672,7 +2765,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v41</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v42</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -3520,7 +3613,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v41</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v42</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -4340,7 +4433,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v41</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v42</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
