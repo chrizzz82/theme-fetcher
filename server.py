@@ -116,9 +116,12 @@ EXCLUDE_KEYWORDS = [
     "parody", "parodie", "gameplay", "walkthrough", "1 hour", "10 hours", "loop", "tutorial",
     "piano", "klavier", "guitar", "gitarre", "cover version", "guitar cover", "piano cover",
     "karaoke", "bass boosted", "nightcore", "slowed", "reverb", "8d audio", "remix",
-    "extended", "compilation", "suite", "blooper", "deleted scene", "fight scene",
-    "ending scene", "death scene", "final scene", "opening scene", "unboxing", "review"
+    "compilation", "blooper", "deleted scene", "fight scene",
+    "ending scene", "death scene", "final scene", "opening scene", "unboxing"
 ]
+
+EXCLUDE_PATTERN = re.compile(r"\b(?:" + "|".join(re.escape(k) for k in EXCLUDE_KEYWORDS) + r")\b", re.IGNORECASE)
+BAD_CHANNEL_PATTERN = re.compile(r"\b(?:" + "|".join(re.escape(k) for k in BAD_CHANNELS) + r")\b", re.IGNORECASE)
 
 THEME_REGEX = re.compile(r".*themes?.*\.(mp3|m4a|flac|ogg|wav|aac|opus)$", re.IGNORECASE)
 
@@ -1222,21 +1225,22 @@ def build_search_queries(item: dict) -> List[str]:
     has_distinct_orig = bool(orig and orig.lower() != title.lower())
 
     composer = st_info.get("composer", "")
-    exact_song = st_info.get("title", "")
+    exact_song = (st_info.get("title") or "").strip()
     direct_url = st_info.get("direct_url", "")
+    is_generic_song = exact_song.lower() in ("", "soundtrack", "theme song", "titelmusik")
 
     if direct_url:
         queries.append(direct_url)
 
-    if composer and exact_song:
+    if composer and not is_generic_song:
         queries.append(f"ytsearch10:{composer} {exact_song} {primary} Official Soundtrack")
-        queries.append(f"ytsearch8:{composer} {exact_song} Official Audio")
+        queries.append(f"ytsearch8:{composer} {primary} {exact_song} Official Audio")
     elif composer:
         queries.append(f"ytsearch10:{composer} {primary} Official Soundtrack Score")
         queries.append(f"ytsearch8:{composer} {primary} Main Theme Score")
         if has_distinct_orig:
             queries.append(f"ytsearch8:{composer} {title} Official Soundtrack Score")
-    elif exact_song:
+    elif not is_generic_song:
         queries.append(f"ytsearch10:{primary} {exact_song} Soundtrack")
 
     if itype == "Serie":
@@ -1303,9 +1307,14 @@ def find_all_candidates(search_expr: str, blacklist: List[str], min_dur: int, ma
                 continue
             if duration and (duration < min_dur or duration > max_dur):
                 continue
-            if any(bad in lower_title for bad in EXCLUDE_KEYWORDS):
+            check_title = lower_title
+            for t_ignore in (orig_title, local_title):
+                t_clean = (t_ignore or "").strip().lower()
+                if len(t_clean) >= 3:
+                    check_title = check_title.replace(t_clean, " ")
+            if EXCLUDE_PATTERN.search(check_title):
                 continue
-            if any(bad in lower_uploader for bad in BAD_CHANNELS):
+            if "- topic" not in lower_uploader and BAD_CHANNEL_PATTERN.search(lower_uploader):
                 continue
 
             score = 0
@@ -1841,32 +1850,47 @@ def candidate_stream(v: str):
         raise HTTPException(status_code=400, detail="Keine Video-ID angegeben")
 
     target = v if v.startswith("http") else f"https://www.youtube.com/watch?v={v}"
-    
-    cmd = [
-        "yt-dlp",
-        "-g",
-        "-f",
-        "140/ba/b",
-        "--no-warnings",
-        "--no-check-certificates",
-        target
-    ]
-    try:
-        res = subprocess.run(cmd, capture_output=True, text=True, timeout=12)
-        if res.returncode == 0 and res.stdout.strip():
-            direct_url = res.stdout.strip().splitlines()[0]
-            return RedirectResponse(direct_url, status_code=307)
-    except Exception as e:
-        print(f"[Candidate Stream Fehler 1 bei {target}] {e}")
+    preview_dir = Path("/tmp/theme_previews")
+    preview_dir.mkdir(parents=True, exist_ok=True)
+    safe_key = hashlib.md5(target.encode("utf-8")).hexdigest()[:16]
+    preview_mp3 = preview_dir / f"{safe_key}.mp3"
+
+    if preview_mp3.exists() and preview_mp3.stat().st_size > 1024:
+        return FileResponse(preview_mp3, media_type="audio/mpeg", headers={"Accept-Ranges": "bytes"})
 
     try:
-        cmd_fallback = ["yt-dlp", "-g", "-f", "bestaudio/best", "--no-warnings", "--no-check-certificates", "--extractor-args", "youtube:player_client=tv,ios,web_safari", target]
-        res_fb = subprocess.run(cmd_fallback, capture_output=True, text=True, timeout=8)
-        if res_fb.returncode == 0 and res_fb.stdout.strip():
-            direct_url = res_fb.stdout.strip().splitlines()[0]
-            return RedirectResponse(direct_url, status_code=307)
-    except Exception as e:
-        print(f"[Candidate Stream Fehler 2 bei {target}] {e}")
+        cached_files = sorted(preview_dir.glob("*.mp3"), key=lambda p: p.stat().st_mtime)
+        while len(cached_files) > 50:
+            oldest = cached_files.pop(0)
+            oldest.unlink(missing_ok=True)
+    except Exception:
+        pass
+
+    out_tpl = str(preview_dir / f"{safe_key}.%(ext)s")
+    base_args = [
+        "yt-dlp",
+        "-x",
+        "--audio-format", "mp3",
+        "--audio-quality", "128K",
+        "--no-playlist",
+        "--no-warnings",
+        "--no-check-certificates",
+        "--socket-timeout", "15",
+        "-o", out_tpl
+    ]
+    attempts = [
+        base_args + ["-f", "ba/b", target],
+        base_args + ["-f", "bestaudio/best", "--extractor-args", "youtube:player_client=tv,ios,web_safari,mweb", target],
+        base_args + ["--extractor-args", "youtube:player_client=default,-android_sdkless", target],
+    ]
+
+    for cmd in attempts:
+        try:
+            res = subprocess.run(cmd, capture_output=True, text=True, timeout=35)
+            if res.returncode == 0 and preview_mp3.exists() and preview_mp3.stat().st_size > 1024:
+                return FileResponse(preview_mp3, media_type="audio/mpeg", headers={"Accept-Ranges": "bytes"})
+        except Exception as e:
+            print(f"[Candidate Stream Fehler bei {target}] {e}")
 
     raise HTTPException(status_code=404, detail="Audio-Stream konnte nicht geladen werden")
 
@@ -2290,7 +2314,7 @@ def get_settings_page():
         <div class="nav-back">
             <a href="/">{get_t(cfg, "back_to_lib")}</a>
         </div>
-        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v42</span></h1>
+        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v44</span></h1>
 
         <form method="post" action="/settings">
             <div class="card">
@@ -2765,7 +2789,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v42</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v44</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -3613,7 +3637,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v42</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v44</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -4433,7 +4457,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v42</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v44</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
