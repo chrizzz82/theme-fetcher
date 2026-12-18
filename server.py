@@ -9,6 +9,7 @@ import threading
 import subprocess
 import requests
 from pathlib import Path
+from urllib.parse import quote
 from typing import List, Optional, Tuple, Dict, Union
 from fastapi import FastAPI, Form, HTTPException, Response
 from fastapi.responses import HTMLResponse, FileResponse, RedirectResponse
@@ -1286,6 +1287,80 @@ def build_search_queries(item: dict) -> List[str]:
 
     return queries
 
+def search_archive_org(query_text: str, blacklist: List[str], min_dur: int, max_dur: int) -> List[dict]:
+    q_clean = re.sub(r"[^\w\s\-']", " ", query_text or "").strip()
+    if not q_clean:
+        return []
+    candidates = []
+    try:
+        adv_url = "https://archive.org/advancedsearch.php"
+        params = {
+            "q": f'({q_clean}) AND mediatype:(audio)',
+            "fl[]": ["identifier", "title", "creator"],
+            "rows": 6,
+            "output": "json"
+        }
+        resp = requests.get(adv_url, params=params, timeout=6)
+        if resp.status_code != 200:
+            return []
+        docs = resp.json().get("response", {}).get("docs", [])
+        for doc in docs[:5]:
+            ident = doc.get("identifier")
+            if not ident:
+                continue
+            doc_title = doc.get("title") or ident
+            if isinstance(doc_title, list):
+                doc_title = doc_title[0]
+            creator = doc.get("creator") or "Internet Archive"
+            if isinstance(creator, list):
+                creator = creator[0]
+            if EXCLUDE_PATTERN.search(str(doc_title).lower()):
+                continue
+            try:
+                meta_resp = requests.get(f"https://archive.org/metadata/{ident}/files", timeout=5)
+                if meta_resp.status_code != 200:
+                    continue
+                files = meta_resp.json().get("result", [])
+                best_file = None
+                for f in files:
+                    fname = f.get("name", "")
+                    if not fname.lower().endswith((".mp3", ".ogg", ".m4a", ".flac")):
+                        continue
+                    if fname.lower().endswith("_64kb.mp3"):
+                        continue
+                    try:
+                        dur = int(float(f.get("length") or 0))
+                    except Exception:
+                        dur = 0
+                    if dur and (dur < min_dur or dur > max_dur):
+                        continue
+                    if EXCLUDE_PATTERN.search(fname.lower()):
+                        continue
+                    f_title = f.get("title") or fname.rsplit(".", 1)[0]
+                    score = 20
+                    if fname.lower().endswith(".mp3"):
+                        score += 10
+                    if any(t in (str(f_title) + " " + str(doc_title)).lower() for t in ("theme", "main title", "soundtrack", "score", "opening")):
+                        score += 30
+                    best_file = {
+                        "id": f"ia_{ident}_{hashlib.md5(fname.encode('utf-8')).hexdigest()[:8]}",
+                        "url": f"https://archive.org/download/{ident}/{quote(fname)}",
+                        "title": f"{doc_title} - {f_title}" if str(f_title).lower() not in str(doc_title).lower() else str(doc_title),
+                        "duration": dur,
+                        "uploader": str(creator),
+                        "source": "Archive.org",
+                        "score": score
+                    }
+                    if best_file["id"] not in blacklist and best_file["url"] not in blacklist:
+                        candidates.append(best_file)
+                        break
+            except Exception:
+                continue
+    except Exception:
+        pass
+    candidates.sort(key=lambda c: c.get("score", 0), reverse=True)
+    return candidates
+
 def find_all_candidates(search_expr: str, blacklist: List[str], min_dur: int, max_dur: int, orig_title: str = "", local_title: str = "") -> List[dict]:
     cmd = [
         "yt-dlp",
@@ -1349,12 +1424,14 @@ def find_all_candidates(search_expr: str, blacklist: List[str], min_dur: int, ma
             elif local_title and len(local_title.strip()) >= 3 and local_title.strip().lower() in lower_title:
                 score += 20
 
+            src_label = "SoundCloud" if ("soundcloud.com" in url.lower() or search_expr.startswith("scsearch")) else "YouTube"
             candidates.append({
                 "id": vid_id or url,
                 "url": url,
                 "title": vid_title,
-                "duration": duration,
+                "duration": int(round(duration)) if duration else 0,
                 "uploader": uploader,
+                "source": src_label,
                 "score": score
             })
     except Exception:
@@ -1447,17 +1524,30 @@ def search_and_download(item: dict, custom_query_or_url: Optional[str] = None, c
         candidates = [{"url": custom_query_or_url, "title": cand_title, "id": custom_query_or_url, "duration": 180}]
     else:
         scan_progress["item_status"][item_id] = {"status": "searching", "percent": 20, "step": "Searching soundtrack..."}
-        search_list = (
-            [f"ytsearch8:{custom_query_or_url}"]
-            if custom_query_or_url
-            else build_search_queries(item)
-        )
+        if custom_query_or_url:
+            q_txt = custom_query_or_url.strip()
+            search_list = [
+                f"ytsearch10:{q_txt} Soundtrack Score",
+                f"ytsearch8:{q_txt}",
+                f"scsearch6:{q_txt}"
+            ]
+        else:
+            search_list = build_search_queries(item)
+            prim_q = (item.get("original_title") or item.get("title") or "").strip()
+            if prim_q:
+                search_list.append(f"scsearch6:{prim_q} Theme")
+                search_list.append(f"scsearch5:{prim_q} Soundtrack")
         for expr in search_list:
             cands = find_all_candidates(expr, blacklist, min_dur, max_dur, orig_title=item.get("original_title", ""), local_title=item.get("title", ""))
             if cands:
                 candidates.extend(cands)
                 if len(candidates) >= 5:
                     break
+        if len(candidates) < 2:
+            ia_q = custom_query_or_url.strip() if custom_query_or_url else (item.get("original_title") or item.get("title") or "").strip()
+            if ia_q:
+                ia_cands = search_archive_org(ia_q, blacklist, min_dur, max_dur)
+                candidates.extend(ia_cands)
 
     if not candidates:
         scan_progress["item_status"][item_id] = {"status": "failed", "percent": 100, "step": "No soundtrack found"}
@@ -1491,12 +1581,40 @@ def search_and_download(item: dict, custom_query_or_url: Optional[str] = None, c
                 scan_progress["percent"] = int(30 + (idx / len(candidates)) * 40)
                 scan_progress["current_step"] = f"Lade ({idx}/{len(candidates)}): {chosen_video['title'][:35]}..."
             res = None
-            for dl_cmd in dl_attempts:
-                for old_tmp in target_dir.glob("theme_temp.*"):
-                    old_tmp.unlink(missing_ok=True)
-                res = subprocess.run(dl_cmd, capture_output=True, text=True, timeout=45)
-                if res.returncode == 0 and (target_dir / "theme_temp.mp3").exists():
-                    break
+            c_url = chosen_video["url"]
+            direct_dl_ok = False
+            if c_url.lower().endswith((".mp3", ".ogg", ".m4a", ".flac", ".wav")) or "archive.org/download/" in c_url.lower():
+                try:
+                    ext = Path(c_url.split("?")[0]).suffix.lower() or ".mp3"
+                    raw_tmp = target_dir / f"theme_temp_raw{ext}"
+                    r_dl = requests.get(c_url, stream=True, timeout=30, headers={"User-Agent": "ThemeFetcher/1.0"})
+                    if r_dl.status_code == 200:
+                        with open(raw_tmp, "wb") as f_out:
+                            for chunk in r_dl.iter_content(chunk_size=65536):
+                                if chunk:
+                                    f_out.write(chunk)
+                        if raw_tmp.exists() and raw_tmp.stat().st_size > 1024:
+                            if ext == ".mp3":
+                                raw_tmp.rename(target_dir / "theme_temp.mp3")
+                            else:
+                                subprocess.run(["ffmpeg", "-y", "-i", str(raw_tmp), "-c:a", "libmp3lame", "-b:a", "192k", str(target_dir / "theme_temp.mp3")], capture_output=True, timeout=30)
+                                raw_tmp.unlink(missing_ok=True)
+                            if (target_dir / "theme_temp.mp3").exists():
+                                direct_dl_ok = True
+                except Exception:
+                    pass
+            if not direct_dl_ok:
+                for dl_cmd in dl_attempts:
+                    for old_tmp in target_dir.glob("theme_temp.*"):
+                        old_tmp.unlink(missing_ok=True)
+                    res = subprocess.run(dl_cmd, capture_output=True, text=True, timeout=45)
+                    if res.returncode == 0 and (target_dir / "theme_temp.mp3").exists():
+                        break
+            if direct_dl_ok:
+                class _DummyRes:
+                    returncode = 0
+                    stderr = ""
+                res = _DummyRes()
             if not res or res.returncode != 0:
                 err_line = res.stderr.strip().splitlines()[-1] if (res and res.stderr) else "Error"
                 last_err = err_line[:80]
@@ -1905,6 +2023,27 @@ def candidate_stream(v: str):
         base_args + ["--extractor-args", "youtube:player_client=default,-android_sdkless", target],
     ]
 
+    if target.lower().endswith((".mp3", ".ogg", ".m4a", ".flac", ".wav")) or "archive.org/download/" in target.lower():
+        try:
+            ext = Path(target.split("?")[0]).suffix.lower() or ".mp3"
+            raw_prev = preview_dir / f"{safe_key}_raw{ext}"
+            r_prev = requests.get(target, stream=True, timeout=20, headers={"User-Agent": "ThemeFetcher/1.0"})
+            if r_prev.status_code == 200:
+                with open(raw_prev, "wb") as f_out:
+                    for chunk in r_prev.iter_content(chunk_size=65536):
+                        if chunk:
+                            f_out.write(chunk)
+                if raw_prev.exists() and raw_prev.stat().st_size > 1024:
+                    if ext == ".mp3":
+                        raw_prev.rename(preview_mp3)
+                    else:
+                        subprocess.run(["ffmpeg", "-y", "-i", str(raw_prev), "-c:a", "libmp3lame", "-b:a", "128k", str(preview_mp3)], capture_output=True, timeout=25)
+                        raw_prev.unlink(missing_ok=True)
+                    if preview_mp3.exists() and preview_mp3.stat().st_size > 1024:
+                        return FileResponse(preview_mp3, media_type="audio/mpeg", headers={"Accept-Ranges": "bytes"})
+        except Exception as e:
+            print(f"[Candidate Direct Stream Fehler bei {target}] {e}")
+
     for cmd in attempts:
         try:
             res = subprocess.run(cmd, capture_output=True, text=True, timeout=35)
@@ -1916,7 +2055,7 @@ def candidate_stream(v: str):
     raise HTTPException(status_code=404, detail="Audio-Stream konnte nicht geladen werden")
 
 @app.get("/api/theme-candidates/{item_id}")
-def api_theme_candidates(item_id: str, q: Optional[str] = None):
+def api_theme_candidates(item_id: str, q: Optional[str] = None, source: str = "all"):
     state = load_state()
     cfg = load_config()
     item = state["items"].get(item_id)
@@ -1926,52 +2065,90 @@ def api_theme_candidates(item_id: str, q: Optional[str] = None):
     blacklist = state.get("blacklist", {}).get(item_id, [])
     min_dur = cfg.get("min_duration_sec", 20)
     max_dur = cfg.get("max_duration_sec", 360)
+    src_filter = (source or "all").strip().lower()
 
     st_info = discover_soundtrack_info(item)
-
-    if q and q.strip():
-        search_exprs = [f"ytsearch10:{q.strip()} Soundtrack Score", f"ytsearch8:{q.strip()} Official Theme"]
-    else:
-        search_exprs = build_search_queries(item)
+    orig_title = (item.get("original_title") or st_info.get("resolved_orig_title") or "").strip()
+    local_title = (item.get("title") or "").strip()
+    clean_q = (q or "").strip()
 
     all_found = []
     seen_ids = set()
 
-    if not q and st_info.get("direct_url"):
+    if not clean_q and src_filter in ("all", "youtube") and st_info.get("direct_url"):
         direct_u = st_info["direct_url"]
         seen_ids.add(direct_u)
         all_found.append({
             "id": direct_u,
+            "dom_id": "cand_direct",
             "url": direct_u,
             "title": f"🎯 [Offiziell] {st_info.get('display') or 'Theme'}",
             "duration": 180,
             "duration_str": "~03:00",
-            "uploader": st_info.get("source", "Community-DB")
+            "uploader": st_info.get("source", "Community-DB"),
+            "source": st_info.get("source", "ThemerrDB")
         })
 
-    for expr in search_exprs:
-        if expr.startswith("http"):
-            continue
-        cands = find_all_candidates(expr, blacklist, min_dur, max_dur, orig_title=item.get("original_title", ""), local_title=item.get("title", ""))
-        for c in cands:
+    if clean_q:
+        yt_exprs = [f"ytsearch8:{clean_q} Soundtrack Score", f"ytsearch6:{clean_q}"]
+        sc_exprs = [f"scsearch6:{clean_q}"]
+        ia_query = clean_q
+    else:
+        yt_exprs = build_search_queries(item)
+        prim_q = orig_title or local_title
+        sc_exprs = [f"scsearch6:{prim_q} Theme", f"scsearch5:{prim_q} Soundtrack"] if prim_q else []
+        ia_query = prim_q
+
+    if src_filter in ("all", "youtube"):
+        for expr in yt_exprs:
+            if expr.startswith("http"):
+                continue
+            cands = find_all_candidates(expr, blacklist, min_dur, max_dur, orig_title=orig_title, local_title=local_title)
+            for c in cands:
+                cid = c.get("id")
+                if cid and cid not in seen_ids:
+                    seen_ids.add(cid)
+                    dur = c.get("duration") or 0
+                    c["duration_str"] = f"{int(dur // 60):02d}:{int(dur % 60):02d}" if dur else "-:--"
+                    if not c.get("url") or not str(c["url"]).startswith("http"):
+                        c["url"] = f"https://www.youtube.com/watch?v={cid}"
+                    all_found.append(c)
+            if len(all_found) >= (6 if src_filter == "all" else 8):
+                break
+
+    if src_filter in ("all", "soundcloud") and (src_filter == "soundcloud" or len(all_found) < 6 or bool(clean_q)):
+        for expr in sc_exprs:
+            cands = find_all_candidates(expr, blacklist, min_dur, max_dur, orig_title=orig_title, local_title=local_title)
+            for c in cands:
+                cid = c.get("id")
+                if cid and cid not in seen_ids:
+                    seen_ids.add(cid)
+                    dur = c.get("duration") or 0
+                    c["duration_str"] = f"{int(dur // 60):02d}:{int(dur % 60):02d}" if dur else "-:--"
+                    all_found.append(c)
+            if len(all_found) >= 10:
+                break
+
+    if src_filter in ("all", "archive") and ia_query and (src_filter == "archive" or len(all_found) < 6 or bool(clean_q)):
+        ia_cands = search_archive_org(ia_query, blacklist, min_dur, max_dur)
+        for c in ia_cands:
             cid = c.get("id")
             if cid and cid not in seen_ids:
                 seen_ids.add(cid)
                 dur = c.get("duration") or 0
-                dur_str = f"{int(dur // 60):02d}:{int(dur % 60):02d}" if dur else "-:--"
-                c["duration_str"] = dur_str
-                if not c.get("url") or not str(c["url"]).startswith("http"):
-                    c["url"] = f"https://www.youtube.com/watch?v={cid}"
+                c["duration_str"] = f"{int(dur // 60):02d}:{int(dur % 60):02d}" if dur else "-:--"
                 all_found.append(c)
-        if len(all_found) >= 6:
-            break
+
+    for idx_c, c in enumerate(all_found[:12]):
+        c["dom_id"] = f"cand_{idx_c}"
 
     return {
         "ok": True,
         "item_id": item_id,
-        "title": item.get("title", ""),
+        "title": local_title,
+        "original_title": orig_title,
         "soundtrack_info": st_info,
-        "candidates": all_found[:8]
+        "candidates": all_found[:12]
     }
 
 @app.get("/api/progress")
@@ -2356,7 +2533,7 @@ def get_settings_page():
         <div class="nav-back">
             <a href="/">{get_t(cfg, "back_to_lib")}</a>
         </div>
-        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v46</span></h1>
+        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v47</span></h1>
 
         <form method="post" action="/settings">
             <div class="card">
@@ -2832,7 +3009,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v46</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v47</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -2951,13 +3128,23 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 
                 <div id="themeMetadataBanner" style="display:none; background:#192636; border:1px solid #2b4566; color:#7db2ff; padding:8px 12px; border-radius:6px; margin: 10px 0; font-size:0.85rem;"></div>
 
-                <div style="display:flex; gap:6px; margin: 12px 0 16px 0;">
-                    <input type="text" id="themeSearchInput" placeholder="{get_t(cfg, 'modal_search_placeholder')}" style="flex:1;">
-                    <button type="button" class="btn-sm" onclick="fetchCandidates()">{get_t(cfg, "modal_search_btn")}</button>
+                <div style="display:flex; gap:6px; margin: 12px 0 8px 0; flex-wrap:wrap; align-items:center;">
+                    <div style="position:relative; flex:1; min-width:200px; display:flex;">
+                        <input type="text" id="themeSearchInput" placeholder="{get_t(cfg, 'modal_search_placeholder')}" style="flex:1; padding-right:28px;" onkeydown="if(event.key==='Enter'){{event.preventDefault(); fetchCandidates(false);}}">
+                        <button type="button" onclick="document.getElementById('themeSearchInput').value=''; document.getElementById('themeSearchInput').focus();" title="Eingabefeld leeren" style="position:absolute; right:4px; top:50%; transform:translateY(-50%); background:transparent; border:none; color:#8b929a; cursor:pointer; font-size:0.9rem; padding:2px 6px;">✕</button>
+                    </div>
+                    <select id="themeSourceSelect" onchange="fetchCandidates(false)" style="padding:7px 10px; font-size:0.85rem; background:#1c2028; color:#e4e6eb; border:1px solid #323846; border-radius:6px;">
+                        <option value="all">🌐 Alle (YT + SC + Archive)</option>
+                        <option value="youtube">▶ YouTube</option>
+                        <option value="soundcloud">☁️ SoundCloud</option>
+                        <option value="archive">🏛️ Archive.org</option>
+                    </select>
+                    <button type="button" class="btn-sm" onclick="fetchCandidates(false)">{get_t(cfg, "modal_search_btn")}</button>
                 </div>
+                <div id="themeQuickChips" style="display:none; gap:6px; flex-wrap:wrap; margin-bottom:12px;"></div>
 
                 <div id="themeModalLoading" style="padding:25px; text-align:center; color:var(--text-muted);">
-                    Suche Soundtrack-Kandidaten auf YouTube & SoundCloud...
+                    Suche Soundtrack-Kandidaten auf YouTube, SoundCloud & Archive.org...
                 </div>
 
                 <div id="themeModalList" style="display:none;"></div>
@@ -3070,43 +3257,72 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 }}
             }}
 
+            function quickSearchChip(val) {{
+                const inp = document.getElementById('themeSearchInput');
+                if (inp) {{
+                    inp.value = val;
+                    fetchCandidates(false);
+                }}
+            }}
+
             async function openThemeModal(itemId) {{
                 currentModalItemId = itemId;
                 const modal = document.getElementById('themeModal');
                 const row = document.getElementById('row_' + itemId);
                 const titleStr = row ? row.querySelector('strong').innerText.trim() : 'Titel';
+                const origEl = document.getElementById('orig_disp_' + itemId);
+                const origStr = origEl ? origEl.innerText.replace(/^\\[|\\]$/g, '').trim() : '';
 
                 document.getElementById('themeModalTitle').innerText = titleStr;
-                document.getElementById('themeSearchInput').value = titleStr;
+                document.getElementById('themeSearchInput').value = origStr || titleStr;
+                const srcSel = document.getElementById('themeSourceSelect');
+                if (srcSel) srcSel.value = 'all';
+                const banner = document.getElementById('themeMetadataBanner');
+                if (banner) banner.style.display = 'none';
                 modal.style.display = 'flex';
 
-                await fetchCandidates();
+                await fetchCandidates(true);
             }}
 
-            async function fetchCandidates() {{
+            async function fetchCandidates(isAutoInit = false) {{
                 const loading = document.getElementById('themeModalLoading');
                 const list = document.getElementById('themeModalList');
-                const q = document.getElementById('themeSearchInput').value;
+                const q = isAutoInit ? '' : document.getElementById('themeSearchInput').value.trim();
+                const srcEl = document.getElementById('themeSourceSelect');
+                const srcVal = srcEl ? srcEl.value : 'all';
 
                 loading.style.display = 'block';
                 list.style.display = 'none';
                 list.innerHTML = '';
 
                 try {{
-                    const url = '/api/theme-candidates/' + currentModalItemId + (q ? ('?q=' + encodeURIComponent(q)) : '');
+                    const url = '/api/theme-candidates/' + currentModalItemId + '?source=' + encodeURIComponent(srcVal) + (q ? ('&q=' + encodeURIComponent(q)) : '');
                     const resp = await fetch(url);
                     const data = await resp.json();
 
                     loading.style.display = 'none';
                     list.style.display = 'block';
 
+                    const chipsBox = document.getElementById('themeQuickChips');
+                    if (chipsBox) {{
+                        const chipList = [];
+                        if (data.original_title) chipList.push(data.original_title);
+                        if (data.title && data.title.toLowerCase() !== (data.original_title || '').toLowerCase()) chipList.push(data.title);
+                        if (data.soundtrack_info && data.soundtrack_info.composer) chipList.push(data.soundtrack_info.composer + ' ' + (data.original_title || data.title || ''));
+                        if (chipList.length > 0) {{
+                            chipsBox.style.display = 'flex';
+                            chipsBox.innerHTML = '<span style="font-size:0.75rem; color:#8b929a; align-self:center;">Schnellsuche:</span>' + chipList.map(ch =>
+                                `<button type="button" class="btn-sm secondary" style="font-size:0.74rem; padding:3px 8px;" onclick="quickSearchChip(${{JSON.stringify(ch).replace(/"/g, '&quot;')}})">🔍 ${{ch}}</button>`
+                            ).join('');
+                        }} else {{
+                            chipsBox.style.display = 'none';
+                        }}
+                    }}
+
                     const banner = document.getElementById('themeMetadataBanner');
                     if (data.soundtrack_info && data.soundtrack_info.display) {{
                         banner.style.display = 'block';
                         banner.innerHTML = '🎯 <strong>Erkannter Soundtrack:</strong> ' + data.soundtrack_info.display + ' <span style="color:#8b929a;">(Quelle: ' + data.soundtrack_info.source + ')</span>';
-                        if (!q && !document.getElementById('themeSearchInput').value) {{
-                            document.getElementById('themeSearchInput').value = data.soundtrack_info.display;
-                        }}
                     }}
 
                     if (!data.ok || !data.candidates || data.candidates.length === 0) {{
@@ -3116,34 +3332,41 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
 
                     window.modalCandidates = {{}};
                     data.candidates.forEach(c => {{
-                        window.modalCandidates[c.id] = c;
+                        const key = c.dom_id || c.id;
+                        window.modalCandidates[key] = c;
                     }});
 
-                    list.innerHTML = data.candidates.map(c => `
+                    list.innerHTML = data.candidates.map(c => {{
+                        const key = c.dom_id || c.id;
+                        const srcName = c.source || 'YouTube';
+                        const srcBg = srcName === 'SoundCloud' ? '#c2410c' : (srcName === 'Archive.org' ? '#0f766e' : (srcName === 'ThemerrDB' ? '#6d28d9' : '#991b1b'));
+                        return `
                         <div class="candidate-row" style="padding:12px; border-bottom:1px solid #2b2f38; display:flex; flex-direction:column; gap:8px;">
                             <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
                                 <div style="flex:1;">
-                                    <div style="font-weight:600; font-size:0.92rem; color:#e4e6eb;">${{c.title}}</div>
+                                    <div style="font-weight:600; font-size:0.92rem; color:#e4e6eb;">
+                                        <span style="display:inline-block; font-size:0.68rem; background:${{srcBg}}; color:#fff; padding:1px 6px; border-radius:4px; margin-right:6px; vertical-align:middle;">${{srcName}}</span>${{c.title}}
+                                    </div>
                                     <div style="font-size:0.75rem; color:#8b929a; margin-top:2px;">
                                         ${{c.uploader ? (c.uploader + ' • ') : ''}}{get_t(cfg, "modal_length")}${{c.duration_str}}
-                                        • <a href="${{c.url}}" target="_blank" rel="noopener" style="color:#7db2ff; text-decoration:none;">{get_t(cfg, "modal_open_yt")}</a>
+                                        • <a href="${{c.url}}" target="_blank" rel="noopener" style="color:#7db2ff; text-decoration:none;">Öffnen ↗</a>
                                     </div>
                                 </div>
-                                <button type="button" class="btn-sm success" id="btn_apply_${{c.id}}" style="padding:6px 14px; font-weight:600;" onclick="applyCandidateById('${{c.id}}')">{get_t(cfg, "modal_apply")}</button>
+                                <button type="button" class="btn-sm success" id="btn_apply_${{key}}" style="padding:6px 14px; font-weight:600;" onclick="applyCandidateById('${{key}}')">{get_t(cfg, "modal_apply")}</button>
                             </div>
                             
                             <div style="display:flex; align-items:center; gap:8px; background:#181b20; padding:6px 10px; border-radius:6px; border:1px solid #2d323b;">
-                                <audio id="audio_${{c.id}}" preload="none" src="/api/candidate-stream?v=${{encodeURIComponent(c.id)}}" ontimeupdate="updateSeek('${{c.id}}')" onloadedmetadata="initSeek('${{c.id}}')"></audio>
+                                <audio id="audio_${{key}}" preload="none" src="/api/candidate-stream?v=${{encodeURIComponent(c.url || c.id)}}" ontimeupdate="updateSeek('${{key}}')" onloadedmetadata="initSeek('${{key}}')"></audio>
                                 
-                                <button type="button" class="btn-sm" id="btn_play_${{c.id}}" onclick="togglePlay('${{c.id}}')" style="background:#2b7de9; min-width:32px; padding:4px 8px;" title="Play / Pause">▶</button>
-                                <button type="button" class="btn-sm secondary" onclick="seekMid('${{c.id}}')" style="font-size:0.75rem; padding:4px 8px; white-space:nowrap;" title="{get_t(cfg, 'modal_seek_title')}">{get_t(cfg, "modal_seek_mid")}</button>
+                                <button type="button" class="btn-sm" id="btn_play_${{key}}" onclick="togglePlay('${{key}}')" style="background:#2b7de9; min-width:32px; padding:4px 8px;" title="Play / Pause">▶</button>
+                                <button type="button" class="btn-sm secondary" onclick="seekMid('${{key}}')" style="font-size:0.75rem; padding:4px 8px; white-space:nowrap;" title="{get_t(cfg, 'modal_seek_title')}">{get_t(cfg, "modal_seek_mid")}</button>
                                 
-                                <input type="range" id="seek_${{c.id}}" min="0" max="100" value="0" style="flex:1; cursor:pointer; accent-color:#2b7de9;" oninput="onSeekInput('${{c.id}}')">
+                                <input type="range" id="seek_${{key}}" min="0" max="100" value="0" style="flex:1; cursor:pointer; accent-color:#2b7de9;" oninput="onSeekInput('${{key}}')">
                                 
-                                <span id="time_${{c.id}}" style="font-size:0.75rem; color:#8b929a; font-family:monospace; min-width:85px; text-align:right;">00:00 / ${{c.duration_str || '--:--'}}</span>
+                                <span id="time_${{key}}" style="font-size:0.75rem; color:#8b929a; font-family:monospace; min-width:85px; text-align:right;">00:00 / ${{c.duration_str || '--:--'}}</span>
                             </div>
                         </div>
-                    `).join('');
+                    `;}}).join('');
 
                 }} catch (e) {{
                     loading.style.display = 'none';
@@ -3712,7 +3935,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v46</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v47</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -3831,13 +4054,23 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 
                 <div id="themeMetadataBanner" style="display:none; background:#192636; border:1px solid #2b4566; color:#7db2ff; padding:8px 12px; border-radius:6px; margin: 10px 0; font-size:0.85rem;"></div>
 
-                <div style="display:flex; gap:6px; margin: 12px 0 16px 0;">
-                    <input type="text" id="themeSearchInput" placeholder="{get_t(cfg, 'modal_search_placeholder')}" style="flex:1;">
-                    <button type="button" class="btn-sm" onclick="fetchCandidates()">{get_t(cfg, "modal_search_btn")}</button>
+                <div style="display:flex; gap:6px; margin: 12px 0 8px 0; flex-wrap:wrap; align-items:center;">
+                    <div style="position:relative; flex:1; min-width:200px; display:flex;">
+                        <input type="text" id="themeSearchInput" placeholder="{get_t(cfg, 'modal_search_placeholder')}" style="flex:1; padding-right:28px;" onkeydown="if(event.key==='Enter'){{event.preventDefault(); fetchCandidates(false);}}">
+                        <button type="button" onclick="document.getElementById('themeSearchInput').value=''; document.getElementById('themeSearchInput').focus();" title="Eingabefeld leeren" style="position:absolute; right:4px; top:50%; transform:translateY(-50%); background:transparent; border:none; color:#8b929a; cursor:pointer; font-size:0.9rem; padding:2px 6px;">✕</button>
+                    </div>
+                    <select id="themeSourceSelect" onchange="fetchCandidates(false)" style="padding:7px 10px; font-size:0.85rem; background:#1c2028; color:#e4e6eb; border:1px solid #323846; border-radius:6px;">
+                        <option value="all">🌐 Alle (YT + SC + Archive)</option>
+                        <option value="youtube">▶ YouTube</option>
+                        <option value="soundcloud">☁️ SoundCloud</option>
+                        <option value="archive">🏛️ Archive.org</option>
+                    </select>
+                    <button type="button" class="btn-sm" onclick="fetchCandidates(false)">{get_t(cfg, "modal_search_btn")}</button>
                 </div>
+                <div id="themeQuickChips" style="display:none; gap:6px; flex-wrap:wrap; margin-bottom:12px;"></div>
 
                 <div id="themeModalLoading" style="padding:25px; text-align:center; color:var(--text-muted);">
-                    Suche Soundtrack-Kandidaten auf YouTube & SoundCloud...
+                    Suche Soundtrack-Kandidaten auf YouTube, SoundCloud & Archive.org...
                 </div>
 
                 <div id="themeModalList" style="display:none;"></div>
@@ -3950,43 +4183,72 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 }}
             }}
 
+            function quickSearchChip(val) {{
+                const inp = document.getElementById('themeSearchInput');
+                if (inp) {{
+                    inp.value = val;
+                    fetchCandidates(false);
+                }}
+            }}
+
             async function openThemeModal(itemId) {{
                 currentModalItemId = itemId;
                 const modal = document.getElementById('themeModal');
                 const row = document.getElementById('row_' + itemId);
                 const titleStr = row ? row.querySelector('strong').innerText.trim() : 'Titel';
+                const origEl = document.getElementById('orig_disp_' + itemId);
+                const origStr = origEl ? origEl.innerText.replace(/^\\[|\\]$/g, '').trim() : '';
 
                 document.getElementById('themeModalTitle').innerText = titleStr;
-                document.getElementById('themeSearchInput').value = titleStr;
+                document.getElementById('themeSearchInput').value = origStr || titleStr;
+                const srcSel = document.getElementById('themeSourceSelect');
+                if (srcSel) srcSel.value = 'all';
+                const banner = document.getElementById('themeMetadataBanner');
+                if (banner) banner.style.display = 'none';
                 modal.style.display = 'flex';
 
-                await fetchCandidates();
+                await fetchCandidates(true);
             }}
 
-            async function fetchCandidates() {{
+            async function fetchCandidates(isAutoInit = false) {{
                 const loading = document.getElementById('themeModalLoading');
                 const list = document.getElementById('themeModalList');
-                const q = document.getElementById('themeSearchInput').value;
+                const q = isAutoInit ? '' : document.getElementById('themeSearchInput').value.trim();
+                const srcEl = document.getElementById('themeSourceSelect');
+                const srcVal = srcEl ? srcEl.value : 'all';
 
                 loading.style.display = 'block';
                 list.style.display = 'none';
                 list.innerHTML = '';
 
                 try {{
-                    const url = '/api/theme-candidates/' + currentModalItemId + (q ? ('?q=' + encodeURIComponent(q)) : '');
+                    const url = '/api/theme-candidates/' + currentModalItemId + '?source=' + encodeURIComponent(srcVal) + (q ? ('&q=' + encodeURIComponent(q)) : '');
                     const resp = await fetch(url);
                     const data = await resp.json();
 
                     loading.style.display = 'none';
                     list.style.display = 'block';
 
+                    const chipsBox = document.getElementById('themeQuickChips');
+                    if (chipsBox) {{
+                        const chipList = [];
+                        if (data.original_title) chipList.push(data.original_title);
+                        if (data.title && data.title.toLowerCase() !== (data.original_title || '').toLowerCase()) chipList.push(data.title);
+                        if (data.soundtrack_info && data.soundtrack_info.composer) chipList.push(data.soundtrack_info.composer + ' ' + (data.original_title || data.title || ''));
+                        if (chipList.length > 0) {{
+                            chipsBox.style.display = 'flex';
+                            chipsBox.innerHTML = '<span style="font-size:0.75rem; color:#8b929a; align-self:center;">Schnellsuche:</span>' + chipList.map(ch =>
+                                `<button type="button" class="btn-sm secondary" style="font-size:0.74rem; padding:3px 8px;" onclick="quickSearchChip(${{JSON.stringify(ch).replace(/"/g, '&quot;')}})">🔍 ${{ch}}</button>`
+                            ).join('');
+                        }} else {{
+                            chipsBox.style.display = 'none';
+                        }}
+                    }}
+
                     const banner = document.getElementById('themeMetadataBanner');
                     if (data.soundtrack_info && data.soundtrack_info.display) {{
                         banner.style.display = 'block';
                         banner.innerHTML = '🎯 <strong>Erkannter Soundtrack:</strong> ' + data.soundtrack_info.display + ' <span style="color:#8b929a;">(Quelle: ' + data.soundtrack_info.source + ')</span>';
-                        if (!q && !document.getElementById('themeSearchInput').value) {{
-                            document.getElementById('themeSearchInput').value = data.soundtrack_info.display;
-                        }}
                     }}
 
                     if (!data.ok || !data.candidates || data.candidates.length === 0) {{
@@ -3996,34 +4258,41 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
 
                     window.modalCandidates = {{}};
                     data.candidates.forEach(c => {{
-                        window.modalCandidates[c.id] = c;
+                        const key = c.dom_id || c.id;
+                        window.modalCandidates[key] = c;
                     }});
 
-                    list.innerHTML = data.candidates.map(c => `
+                    list.innerHTML = data.candidates.map(c => {{
+                        const key = c.dom_id || c.id;
+                        const srcName = c.source || 'YouTube';
+                        const srcBg = srcName === 'SoundCloud' ? '#c2410c' : (srcName === 'Archive.org' ? '#0f766e' : (srcName === 'ThemerrDB' ? '#6d28d9' : '#991b1b'));
+                        return `
                         <div class="candidate-row" style="padding:12px; border-bottom:1px solid #2b2f38; display:flex; flex-direction:column; gap:8px;">
                             <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
                                 <div style="flex:1;">
-                                    <div style="font-weight:600; font-size:0.92rem; color:#e4e6eb;">${{c.title}}</div>
+                                    <div style="font-weight:600; font-size:0.92rem; color:#e4e6eb;">
+                                        <span style="display:inline-block; font-size:0.68rem; background:${{srcBg}}; color:#fff; padding:1px 6px; border-radius:4px; margin-right:6px; vertical-align:middle;">${{srcName}}</span>${{c.title}}
+                                    </div>
                                     <div style="font-size:0.75rem; color:#8b929a; margin-top:2px;">
                                         ${{c.uploader ? (c.uploader + ' • ') : ''}}{get_t(cfg, "modal_length")}${{c.duration_str}}
-                                        • <a href="${{c.url}}" target="_blank" rel="noopener" style="color:#7db2ff; text-decoration:none;">{get_t(cfg, "modal_open_yt")}</a>
+                                        • <a href="${{c.url}}" target="_blank" rel="noopener" style="color:#7db2ff; text-decoration:none;">Öffnen ↗</a>
                                     </div>
                                 </div>
-                                <button type="button" class="btn-sm success" id="btn_apply_${{c.id}}" style="padding:6px 14px; font-weight:600;" onclick="applyCandidateById('${{c.id}}')">{get_t(cfg, "modal_apply")}</button>
+                                <button type="button" class="btn-sm success" id="btn_apply_${{key}}" style="padding:6px 14px; font-weight:600;" onclick="applyCandidateById('${{key}}')">{get_t(cfg, "modal_apply")}</button>
                             </div>
                             
                             <div style="display:flex; align-items:center; gap:8px; background:#181b20; padding:6px 10px; border-radius:6px; border:1px solid #2d323b;">
-                                <audio id="audio_${{c.id}}" preload="none" src="/api/candidate-stream?v=${{encodeURIComponent(c.id)}}" ontimeupdate="updateSeek('${{c.id}}')" onloadedmetadata="initSeek('${{c.id}}')"></audio>
+                                <audio id="audio_${{key}}" preload="none" src="/api/candidate-stream?v=${{encodeURIComponent(c.url || c.id)}}" ontimeupdate="updateSeek('${{key}}')" onloadedmetadata="initSeek('${{key}}')"></audio>
                                 
-                                <button type="button" class="btn-sm" id="btn_play_${{c.id}}" onclick="togglePlay('${{c.id}}')" style="background:#2b7de9; min-width:32px; padding:4px 8px;" title="Play / Pause">▶</button>
-                                <button type="button" class="btn-sm secondary" onclick="seekMid('${{c.id}}')" style="font-size:0.75rem; padding:4px 8px; white-space:nowrap;" title="{get_t(cfg, 'modal_seek_title')}">{get_t(cfg, "modal_seek_mid")}</button>
+                                <button type="button" class="btn-sm" id="btn_play_${{key}}" onclick="togglePlay('${{key}}')" style="background:#2b7de9; min-width:32px; padding:4px 8px;" title="Play / Pause">▶</button>
+                                <button type="button" class="btn-sm secondary" onclick="seekMid('${{key}}')" style="font-size:0.75rem; padding:4px 8px; white-space:nowrap;" title="{get_t(cfg, 'modal_seek_title')}">{get_t(cfg, "modal_seek_mid")}</button>
                                 
-                                <input type="range" id="seek_${{c.id}}" min="0" max="100" value="0" style="flex:1; cursor:pointer; accent-color:#2b7de9;" oninput="onSeekInput('${{c.id}}')">
+                                <input type="range" id="seek_${{key}}" min="0" max="100" value="0" style="flex:1; cursor:pointer; accent-color:#2b7de9;" oninput="onSeekInput('${{key}}')">
                                 
-                                <span id="time_${{c.id}}" style="font-size:0.75rem; color:#8b929a; font-family:monospace; min-width:85px; text-align:right;">00:00 / ${{c.duration_str || '--:--'}}</span>
+                                <span id="time_${{key}}" style="font-size:0.75rem; color:#8b929a; font-family:monospace; min-width:85px; text-align:right;">00:00 / ${{c.duration_str || '--:--'}}</span>
                             </div>
                         </div>
-                    `).join('');
+                    `;}}).join('');
 
                 }} catch (e) {{
                     loading.style.display = 'none';
@@ -4564,7 +4833,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v46</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v47</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -4683,13 +4952,23 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 
                 <div id="themeMetadataBanner" style="display:none; background:#192636; border:1px solid #2b4566; color:#7db2ff; padding:8px 12px; border-radius:6px; margin: 10px 0; font-size:0.85rem;"></div>
 
-                <div style="display:flex; gap:6px; margin: 12px 0 16px 0;">
-                    <input type="text" id="themeSearchInput" placeholder="{get_t(cfg, 'modal_search_placeholder')}" style="flex:1;">
-                    <button type="button" class="btn-sm" onclick="fetchCandidates()">{get_t(cfg, "modal_search_btn")}</button>
+                <div style="display:flex; gap:6px; margin: 12px 0 8px 0; flex-wrap:wrap; align-items:center;">
+                    <div style="position:relative; flex:1; min-width:200px; display:flex;">
+                        <input type="text" id="themeSearchInput" placeholder="{get_t(cfg, 'modal_search_placeholder')}" style="flex:1; padding-right:28px;" onkeydown="if(event.key==='Enter'){{event.preventDefault(); fetchCandidates(false);}}">
+                        <button type="button" onclick="document.getElementById('themeSearchInput').value=''; document.getElementById('themeSearchInput').focus();" title="Eingabefeld leeren" style="position:absolute; right:4px; top:50%; transform:translateY(-50%); background:transparent; border:none; color:#8b929a; cursor:pointer; font-size:0.9rem; padding:2px 6px;">✕</button>
+                    </div>
+                    <select id="themeSourceSelect" onchange="fetchCandidates(false)" style="padding:7px 10px; font-size:0.85rem; background:#1c2028; color:#e4e6eb; border:1px solid #323846; border-radius:6px;">
+                        <option value="all">🌐 Alle (YT + SC + Archive)</option>
+                        <option value="youtube">▶ YouTube</option>
+                        <option value="soundcloud">☁️ SoundCloud</option>
+                        <option value="archive">🏛️ Archive.org</option>
+                    </select>
+                    <button type="button" class="btn-sm" onclick="fetchCandidates(false)">{get_t(cfg, "modal_search_btn")}</button>
                 </div>
+                <div id="themeQuickChips" style="display:none; gap:6px; flex-wrap:wrap; margin-bottom:12px;"></div>
 
                 <div id="themeModalLoading" style="padding:25px; text-align:center; color:var(--text-muted);">
-                    Suche Soundtrack-Kandidaten auf YouTube & SoundCloud...
+                    Suche Soundtrack-Kandidaten auf YouTube, SoundCloud & Archive.org...
                 </div>
 
                 <div id="themeModalList" style="display:none;"></div>
@@ -4802,43 +5081,72 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 }}
             }}
 
+            function quickSearchChip(val) {{
+                const inp = document.getElementById('themeSearchInput');
+                if (inp) {{
+                    inp.value = val;
+                    fetchCandidates(false);
+                }}
+            }}
+
             async function openThemeModal(itemId) {{
                 currentModalItemId = itemId;
                 const modal = document.getElementById('themeModal');
                 const row = document.getElementById('row_' + itemId);
                 const titleStr = row ? row.querySelector('strong').innerText.trim() : 'Titel';
+                const origEl = document.getElementById('orig_disp_' + itemId);
+                const origStr = origEl ? origEl.innerText.replace(/^\\[|\\]$/g, '').trim() : '';
 
                 document.getElementById('themeModalTitle').innerText = titleStr;
-                document.getElementById('themeSearchInput').value = titleStr;
+                document.getElementById('themeSearchInput').value = origStr || titleStr;
+                const srcSel = document.getElementById('themeSourceSelect');
+                if (srcSel) srcSel.value = 'all';
+                const banner = document.getElementById('themeMetadataBanner');
+                if (banner) banner.style.display = 'none';
                 modal.style.display = 'flex';
 
-                await fetchCandidates();
+                await fetchCandidates(true);
             }}
 
-            async function fetchCandidates() {{
+            async function fetchCandidates(isAutoInit = false) {{
                 const loading = document.getElementById('themeModalLoading');
                 const list = document.getElementById('themeModalList');
-                const q = document.getElementById('themeSearchInput').value;
+                const q = isAutoInit ? '' : document.getElementById('themeSearchInput').value.trim();
+                const srcEl = document.getElementById('themeSourceSelect');
+                const srcVal = srcEl ? srcEl.value : 'all';
 
                 loading.style.display = 'block';
                 list.style.display = 'none';
                 list.innerHTML = '';
 
                 try {{
-                    const url = '/api/theme-candidates/' + currentModalItemId + (q ? ('?q=' + encodeURIComponent(q)) : '');
+                    const url = '/api/theme-candidates/' + currentModalItemId + '?source=' + encodeURIComponent(srcVal) + (q ? ('&q=' + encodeURIComponent(q)) : '');
                     const resp = await fetch(url);
                     const data = await resp.json();
 
                     loading.style.display = 'none';
                     list.style.display = 'block';
 
+                    const chipsBox = document.getElementById('themeQuickChips');
+                    if (chipsBox) {{
+                        const chipList = [];
+                        if (data.original_title) chipList.push(data.original_title);
+                        if (data.title && data.title.toLowerCase() !== (data.original_title || '').toLowerCase()) chipList.push(data.title);
+                        if (data.soundtrack_info && data.soundtrack_info.composer) chipList.push(data.soundtrack_info.composer + ' ' + (data.original_title || data.title || ''));
+                        if (chipList.length > 0) {{
+                            chipsBox.style.display = 'flex';
+                            chipsBox.innerHTML = '<span style="font-size:0.75rem; color:#8b929a; align-self:center;">Schnellsuche:</span>' + chipList.map(ch =>
+                                `<button type="button" class="btn-sm secondary" style="font-size:0.74rem; padding:3px 8px;" onclick="quickSearchChip(${{JSON.stringify(ch).replace(/"/g, '&quot;')}})">🔍 ${{ch}}</button>`
+                            ).join('');
+                        }} else {{
+                            chipsBox.style.display = 'none';
+                        }}
+                    }}
+
                     const banner = document.getElementById('themeMetadataBanner');
                     if (data.soundtrack_info && data.soundtrack_info.display) {{
                         banner.style.display = 'block';
                         banner.innerHTML = '🎯 <strong>Erkannter Soundtrack:</strong> ' + data.soundtrack_info.display + ' <span style="color:#8b929a;">(Quelle: ' + data.soundtrack_info.source + ')</span>';
-                        if (!q && !document.getElementById('themeSearchInput').value) {{
-                            document.getElementById('themeSearchInput').value = data.soundtrack_info.display;
-                        }}
                     }}
 
                     if (!data.ok || !data.candidates || data.candidates.length === 0) {{
@@ -4848,34 +5156,41 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
 
                     window.modalCandidates = {{}};
                     data.candidates.forEach(c => {{
-                        window.modalCandidates[c.id] = c;
+                        const key = c.dom_id || c.id;
+                        window.modalCandidates[key] = c;
                     }});
 
-                    list.innerHTML = data.candidates.map(c => `
+                    list.innerHTML = data.candidates.map(c => {{
+                        const key = c.dom_id || c.id;
+                        const srcName = c.source || 'YouTube';
+                        const srcBg = srcName === 'SoundCloud' ? '#c2410c' : (srcName === 'Archive.org' ? '#0f766e' : (srcName === 'ThemerrDB' ? '#6d28d9' : '#991b1b'));
+                        return `
                         <div class="candidate-row" style="padding:12px; border-bottom:1px solid #2b2f38; display:flex; flex-direction:column; gap:8px;">
                             <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
                                 <div style="flex:1;">
-                                    <div style="font-weight:600; font-size:0.92rem; color:#e4e6eb;">${{c.title}}</div>
+                                    <div style="font-weight:600; font-size:0.92rem; color:#e4e6eb;">
+                                        <span style="display:inline-block; font-size:0.68rem; background:${{srcBg}}; color:#fff; padding:1px 6px; border-radius:4px; margin-right:6px; vertical-align:middle;">${{srcName}}</span>${{c.title}}
+                                    </div>
                                     <div style="font-size:0.75rem; color:#8b929a; margin-top:2px;">
                                         ${{c.uploader ? (c.uploader + ' • ') : ''}}{get_t(cfg, "modal_length")}${{c.duration_str}}
-                                        • <a href="${{c.url}}" target="_blank" rel="noopener" style="color:#7db2ff; text-decoration:none;">{get_t(cfg, "modal_open_yt")}</a>
+                                        • <a href="${{c.url}}" target="_blank" rel="noopener" style="color:#7db2ff; text-decoration:none;">Öffnen ↗</a>
                                     </div>
                                 </div>
-                                <button type="button" class="btn-sm success" id="btn_apply_${{c.id}}" style="padding:6px 14px; font-weight:600;" onclick="applyCandidateById('${{c.id}}')">{get_t(cfg, "modal_apply")}</button>
+                                <button type="button" class="btn-sm success" id="btn_apply_${{key}}" style="padding:6px 14px; font-weight:600;" onclick="applyCandidateById('${{key}}')">{get_t(cfg, "modal_apply")}</button>
                             </div>
                             
                             <div style="display:flex; align-items:center; gap:8px; background:#181b20; padding:6px 10px; border-radius:6px; border:1px solid #2d323b;">
-                                <audio id="audio_${{c.id}}" preload="none" src="/api/candidate-stream?v=${{encodeURIComponent(c.id)}}" ontimeupdate="updateSeek('${{c.id}}')" onloadedmetadata="initSeek('${{c.id}}')"></audio>
+                                <audio id="audio_${{key}}" preload="none" src="/api/candidate-stream?v=${{encodeURIComponent(c.url || c.id)}}" ontimeupdate="updateSeek('${{key}}')" onloadedmetadata="initSeek('${{key}}')"></audio>
                                 
-                                <button type="button" class="btn-sm" id="btn_play_${{c.id}}" onclick="togglePlay('${{c.id}}')" style="background:#2b7de9; min-width:32px; padding:4px 8px;" title="Play / Pause">▶</button>
-                                <button type="button" class="btn-sm secondary" onclick="seekMid('${{c.id}}')" style="font-size:0.75rem; padding:4px 8px; white-space:nowrap;" title="{get_t(cfg, 'modal_seek_title')}">{get_t(cfg, "modal_seek_mid")}</button>
+                                <button type="button" class="btn-sm" id="btn_play_${{key}}" onclick="togglePlay('${{key}}')" style="background:#2b7de9; min-width:32px; padding:4px 8px;" title="Play / Pause">▶</button>
+                                <button type="button" class="btn-sm secondary" onclick="seekMid('${{key}}')" style="font-size:0.75rem; padding:4px 8px; white-space:nowrap;" title="{get_t(cfg, 'modal_seek_title')}">{get_t(cfg, "modal_seek_mid")}</button>
                                 
-                                <input type="range" id="seek_${{c.id}}" min="0" max="100" value="0" style="flex:1; cursor:pointer; accent-color:#2b7de9;" oninput="onSeekInput('${{c.id}}')">
+                                <input type="range" id="seek_${{key}}" min="0" max="100" value="0" style="flex:1; cursor:pointer; accent-color:#2b7de9;" oninput="onSeekInput('${{key}}')">
                                 
-                                <span id="time_${{c.id}}" style="font-size:0.75rem; color:#8b929a; font-family:monospace; min-width:85px; text-align:right;">00:00 / ${{c.duration_str || '--:--'}}</span>
+                                <span id="time_${{key}}" style="font-size:0.75rem; color:#8b929a; font-family:monospace; min-width:85px; text-align:right;">00:00 / ${{c.duration_str || '--:--'}}</span>
                             </div>
                         </div>
-                    `).join('');
+                    `;}}).join('');
 
                 }} catch (e) {{
                     loading.style.display = 'none';
