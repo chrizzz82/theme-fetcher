@@ -1538,6 +1538,119 @@ def find_all_candidates(search_expr: str, blacklist: List[str], min_dur: int, ma
     candidates.sort(key=lambda c: c.get("score", 0), reverse=True)
     return candidates
 
+
+def parse_time_to_sec(val: Union[str, int, float]) -> float:
+    if isinstance(val, (int, float)):
+        return max(0.0, float(val))
+    s = str(val or "").strip()
+    if not s:
+        return 0.0
+    if ":" in s:
+        parts = s.split(":")
+        try:
+            nums = [float(p.strip().replace(",", ".")) for p in parts]
+            if len(nums) == 2:
+                return max(0.0, nums[0] * 60.0 + nums[1])
+            if len(nums) == 3:
+                return max(0.0, nums[0] * 3600.0 + nums[1] * 60.0 + nums[2])
+        except Exception:
+            return 0.0
+    try:
+        return max(0.0, float(s.replace(",", ".")))
+    except Exception:
+        return 0.0
+
+
+def format_hms(sec: float) -> str:
+    total = max(0, int(round(sec)))
+    h = total // 3600
+    m = (total % 3600) // 60
+    s = total % 60
+    if h > 0:
+        return f"{h:02d}:{m:02d}:{s:02d}"
+    return f"{m:02d}:{s:02d}"
+
+
+def find_item_video_file(item: dict) -> Optional[Path]:
+    candidates = []
+    raw_p = item.get("raw_path")
+    if raw_p:
+        for p_cand in (Path(raw_p), resolve_media_path(raw_p)):
+            if p_cand.exists() and p_cand.is_file() and p_cand.suffix.lower() in VIDEO_EXTS:
+                return p_cand
+
+    item_dir = Path(item.get("dir", ""))
+    if item_dir.exists() and item_dir.is_file() and item_dir.suffix.lower() in VIDEO_EXTS:
+        return item_dir
+
+    search_dirs = []
+    if item_dir.exists() and item_dir.is_dir():
+        search_dirs.append(item_dir)
+    elif raw_p:
+        rp = resolve_media_path(raw_p)
+        if rp.exists() and rp.is_dir():
+            search_dirs.append(rp)
+
+    for sdir in search_dirs:
+        try:
+            for root, dirs, files in os.walk(sdir):
+                rel_depth = len(Path(root).relative_to(sdir).parts)
+                if rel_depth > 2:
+                    dirs[:] = []
+                    continue
+                for fn in sorted(files):
+                    fp = Path(root) / fn
+                    if fp.suffix.lower() in VIDEO_EXTS:
+                        candidates.append(fp)
+        except Exception:
+            pass
+
+    if not candidates:
+        return None
+
+    non_sample = [c for c in candidates if not any(w in c.name.lower() for w in ("sample", "trailer", "extras", "featurette"))]
+    pool = non_sample if non_sample else candidates
+
+    if item.get("type") == "Serie":
+        pool.sort(key=lambda p: str(p).lower())
+        return pool[0]
+
+    pool.sort(key=lambda p: p.stat().st_size if p.exists() else 0, reverse=True)
+    return pool[0]
+
+
+def probe_video_chapters_and_duration(video_path: Path) -> dict:
+    duration = 0.0
+    chapters = []
+    try:
+        cmd = [
+            "ffprobe", "-v", "quiet",
+            "-print_format", "json",
+            "-show_format", "-show_chapters",
+            str(video_path)
+        ]
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
+        if res.returncode == 0 and res.stdout.strip():
+            data = json.loads(res.stdout)
+            fmt = data.get("format", {})
+            duration = float(fmt.get("duration") or 0.0)
+            for idx, ch in enumerate(data.get("chapters", []), 1):
+                st = float(ch.get("start_time") or 0.0)
+                en = float(ch.get("end_time") or st)
+                ch_dur = max(15, min(180, int(round(en - st)))) if en > st else 60
+                tags = ch.get("tags") or {}
+                ch_title = (tags.get("title") or f"Kapitel {idx}").strip()
+                chapters.append({
+                    "title": ch_title,
+                    "start": round(st, 1),
+                    "start_str": format_hms(st),
+                    "duration": ch_dur
+                })
+    except Exception as e:
+        print(f"[FFprobe Warnung bei {video_path.name}] {e}")
+
+    return {"duration": int(round(duration)), "duration_str": format_hms(duration), "chapters": chapters}
+
 def post_process_audio(input_file: Path, output_file: Path, duration: int, fade: bool = True):
     temp_processed = input_file.parent / f"processed_{input_file.name}"
     
@@ -2250,6 +2363,158 @@ def api_theme_candidates(item_id: str, q: Optional[str] = None, source: str = "a
         "candidates": all_found[:12]
     }
 
+
+class LocalExtractReq(BaseModel):
+    start_sec: Union[str, int, float] = 0
+    duration_sec: int = 60
+
+
+@app.get("/api/local-video-info/{item_id}")
+def api_local_video_info(item_id: str):
+    state = load_state()
+    item = state["items"].get(item_id)
+    if not item:
+        return {"ok": False, "msg": "Eintrag nicht gefunden"}
+
+    vfile = find_item_video_file(item)
+    if not vfile:
+        return {"ok": False, "msg": "Keine lokale Videodatei in diesem Ordner gefunden."}
+
+    probe = probe_video_chapters_and_duration(vfile)
+    dur = probe["duration"]
+    presets = []
+    if item.get("type") == "Serie":
+        presets.append({"label": "Intro (00:00)", "start": 0, "start_str": "00:00", "duration": min(75, dur or 75)})
+        if dur > 180:
+            presets.append({"label": "Nach Kaltstart (01:30)", "start": 90, "start_str": "01:30", "duration": 75})
+    else:
+        presets.append({"label": "Anfang (00:00)", "start": 0, "start_str": "00:00", "duration": min(90, dur or 90)})
+        if dur > 300:
+            cred_start = max(0, dur - 270)
+            presets.append({"label": f"Abspann (~{format_hms(cred_start)})", "start": cred_start, "start_str": format_hms(cred_start), "duration": 90})
+
+    return {
+        "ok": True,
+        "filename": vfile.name,
+        "duration": dur,
+        "duration_str": probe["duration_str"],
+        "chapters": probe["chapters"][:15],
+        "presets": presets
+    }
+
+
+@app.get("/api/local-audio-preview/{item_id}")
+def api_local_audio_preview(item_id: str, start: str = "0", duration: int = 60):
+    state = load_state()
+    item = state["items"].get(item_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="Eintrag nicht gefunden")
+
+    vfile = find_item_video_file(item)
+    if not vfile:
+        raise HTTPException(status_code=404, detail="Keine lokale Videodatei gefunden")
+
+    start_sec = parse_time_to_sec(start)
+    dur_sec = max(10, min(270, int(duration)))
+
+    preview_dir = Path("/tmp/theme_previews")
+    preview_dir.mkdir(parents=True, exist_ok=True)
+    safe_key = hashlib.md5(f"{vfile}_{start_sec}_{dur_sec}".encode("utf-8")).hexdigest()[:16]
+    preview_mp3 = preview_dir / f"loc_{safe_key}.mp3"
+
+    if preview_mp3.exists() and preview_mp3.stat().st_size > 1024:
+        return FileResponse(preview_mp3, media_type="audio/mpeg", headers={"Accept-Ranges": "bytes"})
+
+    try:
+        cached_files = sorted(preview_dir.glob("*.mp3"), key=lambda p: p.stat().st_mtime)
+        while len(cached_files) > 50:
+            oldest = cached_files.pop(0)
+            oldest.unlink(missing_ok=True)
+    except Exception:
+        pass
+
+    cmd = [
+        "ffmpeg", "-y",
+        "-ss", str(start_sec),
+        "-i", str(vfile),
+        "-t", str(dur_sec),
+        "-vn",
+        "-acodec", "libmp3lame",
+        "-b:a", "128k",
+        str(preview_mp3)
+    ]
+    try:
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=40)
+        if res.returncode == 0 and preview_mp3.exists() and preview_mp3.stat().st_size > 1024:
+            return FileResponse(preview_mp3, media_type="audio/mpeg", headers={"Accept-Ranges": "bytes"})
+    except Exception as e:
+        print(f"[Local Preview Fehler bei {vfile.name}] {e}")
+
+    raise HTTPException(status_code=500, detail="Audio-Vorschau konnte nicht extrahiert werden")
+
+
+@app.post("/api/extract-local-theme/{item_id}")
+def api_extract_local_theme(item_id: str, req: LocalExtractReq):
+    state = load_state()
+    cfg = load_config()
+    item = state["items"].get(item_id)
+    if not item:
+        return {"ok": False, "msg": "Eintrag nicht gefunden"}
+
+    vfile = find_item_video_file(item)
+    if not vfile:
+        return {"ok": False, "msg": "Keine lokale Videodatei gefunden"}
+
+    target_dir = Path(item.get("dir", ""))
+    if target_dir.is_file() or str(target_dir).lower().endswith(tuple(VIDEO_EXTS)):
+        target_dir = target_dir.parent
+    if not target_dir.exists():
+        target_dir = vfile.parent
+
+    try:
+        test_write = target_dir / ".theme_test_write"
+        test_write.write_text("ok")
+        test_write.unlink()
+    except Exception as e:
+        return {"ok": False, "msg": f"Keine Schreibrechte im Ordner {target_dir}: {e}"}
+
+    start_sec = parse_time_to_sec(req.start_sec)
+    dur_sec = max(10, min(270, int(req.duration_sec)))
+    temp_mp3 = target_dir / "theme_temp.mp3"
+    output_mp3 = target_dir / "theme.mp3"
+    temp_mp3.unlink(missing_ok=True)
+
+    cmd = [
+        "ffmpeg", "-y",
+        "-ss", str(start_sec),
+        "-i", str(vfile),
+        "-t", str(dur_sec),
+        "-vn",
+        "-acodec", "libmp3lame",
+        "-b:a", "192k",
+        str(temp_mp3)
+    ]
+    try:
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+        if res.returncode != 0 or not temp_mp3.exists() or temp_mp3.stat().st_size <= 1024:
+            temp_mp3.unlink(missing_ok=True)
+            return {"ok": False, "msg": "FFmpeg konnte keinen Audiostream extrahieren."}
+
+        post_process_audio(temp_mp3, output_mp3, dur_sec, fade=cfg.get("audio_fade", True))
+        sync_collection_theme(item, output_mp3, cfg.get("jf_metadata_dir", "/jellyfin-metadata"))
+
+        v_title = f"Lokal ({vfile.name} @ {format_hms(start_sec)})"
+        item["has_theme"] = True
+        item["video_id"] = f"local_{int(start_sec)}_{dur_sec}"
+        item["video_title"] = v_title
+        item["status"] = v_title
+        state["items"][item_id] = item
+        save_state(state)
+        return {"ok": True, "video_title": v_title}
+    except Exception as e:
+        temp_mp3.unlink(missing_ok=True)
+        return {"ok": False, "msg": f"Fehler beim Extrahieren: {e}"}
+
 @app.get("/api/progress")
 def get_progress():
     return scan_progress
@@ -2632,7 +2897,7 @@ def get_settings_page():
         <div class="nav-back">
             <a href="/">{get_t(cfg, "back_to_lib")}</a>
         </div>
-        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v48</span></h1>
+        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v49</span></h1>
 
         <form method="post" action="/settings">
             <div class="card">
@@ -3108,7 +3373,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v48</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v49</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -3247,6 +3512,34 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 </div>
 
                 <div id="themeModalList" style="display:none;"></div>
+
+                <div style="margin-top:16px; border-top:1px solid #2b2f38; padding-top:12px;">
+                    <button type="button" class="btn-sm secondary" onclick="toggleLocalExtractBox()" style="width:100%; text-align:left; display:flex; justify-content:space-between; align-items:center; padding:8px 12px;">
+                        <span>🎞️ Aus lokaler Videodatei extrahieren (Fallback)</span>
+                        <span id="localExtractChevron">▼</span>
+                    </button>
+                    <div id="localExtractBox" style="display:none; margin-top:10px; background:#14171c; border:1px solid #2b2f38; border-radius:6px; padding:12px;">
+                        <div id="localExtractStatus" style="font-size:0.82rem; color:#8b929a;">Lade Video-Informationen...</div>
+                        <div id="localExtractControls" style="display:none; margin-top:10px;">
+                            <div id="localExtractPresets" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;"></div>
+                            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end;">
+                                <div>
+                                    <label style="display:block; font-size:0.75rem; color:#8b929a; margin-bottom:3px;">Startzeit (MM:SS / HH:MM:SS)</label>
+                                    <input type="text" id="localStartInput" value="00:00" style="width:120px; padding:5px 8px;">
+                                </div>
+                                <div>
+                                    <label style="display:block; font-size:0.75rem; color:#8b929a; margin-bottom:3px;">Länge (Sek.)</label>
+                                    <input type="number" id="localDurInput" value="60" min="10" max="270" style="width:80px; padding:5px 8px;">
+                                </div>
+                                <button type="button" class="btn-sm" onclick="previewLocalAudio()" style="padding:6px 12px;">▶ Vorhören</button>
+                                <button type="button" class="btn-sm success" id="btnSaveLocalExtract" onclick="saveLocalAudio()" style="padding:6px 12px;">✓ Als theme.mp3 speichern</button>
+                            </div>
+                            <div id="localAudioWrap" style="display:none; margin-top:10px;">
+                                <audio id="localExtractAudio" controls style="width:100%; height:34px;"></audio>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -3346,6 +3639,99 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 }}
             }}
 
+            async function toggleLocalExtractBox() {{
+                const box = document.getElementById('localExtractBox');
+                const chev = document.getElementById('localExtractChevron');
+                if (!box) return;
+                if (box.style.display === 'none') {{
+                    box.style.display = 'block';
+                    if (chev) chev.innerText = '▲';
+                    await loadLocalVideoInfo();
+                }} else {{
+                    box.style.display = 'none';
+                    if (chev) chev.innerText = '▼';
+                }}
+            }}
+
+            async function loadLocalVideoInfo() {{
+                const statusEl = document.getElementById('localExtractStatus');
+                const ctrlEl = document.getElementById('localExtractControls');
+                const presetsEl = document.getElementById('localExtractPresets');
+                if (!statusEl || !currentModalItemId) return;
+                statusEl.innerText = 'Analysiere lokale Videodatei (Kapitel & Dauer)...';
+                ctrlEl.style.display = 'none';
+                try {{
+                    const resp = await fetch('/api/local-video-info/' + currentModalItemId);
+                    const data = await resp.json();
+                    if (!data.ok) {{
+                        statusEl.innerHTML = '<span style="color:#ff8585;">' + (data.msg || 'Nicht verfügbar') + '</span>';
+                        return;
+                    }}
+                    statusEl.innerHTML = '📄 <strong>' + data.filename + '</strong> <span style="color:#8b929a;">(Dauer: ' + data.duration_str + ')</span>';
+                    ctrlEl.style.display = 'block';
+                    const chips = [];
+                    (data.chapters || []).forEach(ch => {{
+                        chips.push({{ label: '📌 ' + ch.title + ' (' + ch.start_str + ')', start_str: ch.start_str, duration: ch.duration }});
+                    }});
+                    (data.presets || []).forEach(pr => {{
+                        chips.push({{ label: '⏱ ' + pr.label, start_str: pr.start_str, duration: pr.duration }});
+                    }});
+                    presetsEl.innerHTML = chips.map(c =>
+                        `<button type="button" class="btn-sm secondary" style="font-size:0.74rem; padding:3px 8px;" onclick="selectLocalPreset('${{c.start_str}}', ${{c.duration}})">${{c.label}}</button>`
+                    ).join('');
+                    if (chips.length > 0) {{
+                        document.getElementById('localStartInput').value = chips[0].start_str;
+                        document.getElementById('localDurInput').value = chips[0].duration;
+                    }}
+                }} catch (e) {{
+                    statusEl.innerHTML = '<span style="color:#ff8585;">Fehler: ' + e + '</span>';
+                }}
+            }}
+
+            function selectLocalPreset(startStr, dur) {{
+                document.getElementById('localStartInput').value = startStr;
+                document.getElementById('localDurInput').value = dur;
+                previewLocalAudio();
+            }}
+
+            function previewLocalAudio() {{
+                const startVal = document.getElementById('localStartInput').value.trim() || '00:00';
+                const durVal = parseInt(document.getElementById('localDurInput').value || '60', 10);
+                const wrap = document.getElementById('localAudioWrap');
+                const audio = document.getElementById('localExtractAudio');
+                if (!wrap || !audio) return;
+                wrap.style.display = 'block';
+                audio.src = '/api/local-audio-preview/' + currentModalItemId + '?start=' + encodeURIComponent(startVal) + '&duration=' + durVal + '&t=' + Date.now();
+                audio.volume = 0.5;
+                audio.play().catch(e => console.error('Local Preview Error:', e));
+            }}
+
+            async function saveLocalAudio() {{
+                const btn = document.getElementById('btnSaveLocalExtract');
+                const startVal = document.getElementById('localStartInput').value.trim() || '00:00';
+                const durVal = parseInt(document.getElementById('localDurInput').value || '60', 10);
+                if (btn) {{ btn.disabled = true; btn.innerText = '⏳ Extrahiere...'; }}
+                try {{
+                    const resp = await fetch('/api/extract-local-theme/' + currentModalItemId, {{
+                        method: 'POST',
+                        headers: {{ 'Content-Type': 'application/json' }},
+                        body: JSON.stringify({{ start_sec: startVal, duration_sec: durVal }})
+                    }});
+                    const data = await resp.json();
+                    if (data.ok) {{
+                        const itemId = currentModalItemId;
+                        closeModal('themeModal');
+                        markItemCompleted(itemId, data.video_title || 'Lokal extrahiert', true);
+                    }} else {{
+                        alert('Fehler: ' + (data.msg || 'Unbekannt'));
+                    }}
+                }} catch (e) {{
+                    alert('Fehler beim Speichern: ' + e);
+                }} finally {{
+                    if (btn) {{ btn.disabled = false; btn.innerText = '✓ Als theme.mp3 speichern'; }}
+                }}
+            }}
+
             function closeModal(id) {{
                 const modal = document.getElementById(id);
                 if (modal) {{
@@ -3378,6 +3764,14 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 if (srcSel) srcSel.value = 'all';
                 const banner = document.getElementById('themeMetadataBanner');
                 if (banner) banner.style.display = 'none';
+                const locBox = document.getElementById('localExtractBox');
+                if (locBox) locBox.style.display = 'none';
+                const locChev = document.getElementById('localExtractChevron');
+                if (locChev) locChev.innerText = '▼';
+                const locAudio = document.getElementById('localExtractAudio');
+                if (locAudio) {{ locAudio.pause(); locAudio.removeAttribute('src'); }}
+                const locWrap = document.getElementById('localAudioWrap');
+                if (locWrap) locWrap.style.display = 'none';
                 modal.style.display = 'flex';
 
                 await fetchCandidates(true);
@@ -4035,7 +4429,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v48</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v49</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -4174,6 +4568,34 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 </div>
 
                 <div id="themeModalList" style="display:none;"></div>
+
+                <div style="margin-top:16px; border-top:1px solid #2b2f38; padding-top:12px;">
+                    <button type="button" class="btn-sm secondary" onclick="toggleLocalExtractBox()" style="width:100%; text-align:left; display:flex; justify-content:space-between; align-items:center; padding:8px 12px;">
+                        <span>🎞️ Aus lokaler Videodatei extrahieren (Fallback)</span>
+                        <span id="localExtractChevron">▼</span>
+                    </button>
+                    <div id="localExtractBox" style="display:none; margin-top:10px; background:#14171c; border:1px solid #2b2f38; border-radius:6px; padding:12px;">
+                        <div id="localExtractStatus" style="font-size:0.82rem; color:#8b929a;">Lade Video-Informationen...</div>
+                        <div id="localExtractControls" style="display:none; margin-top:10px;">
+                            <div id="localExtractPresets" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;"></div>
+                            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end;">
+                                <div>
+                                    <label style="display:block; font-size:0.75rem; color:#8b929a; margin-bottom:3px;">Startzeit (MM:SS / HH:MM:SS)</label>
+                                    <input type="text" id="localStartInput" value="00:00" style="width:120px; padding:5px 8px;">
+                                </div>
+                                <div>
+                                    <label style="display:block; font-size:0.75rem; color:#8b929a; margin-bottom:3px;">Länge (Sek.)</label>
+                                    <input type="number" id="localDurInput" value="60" min="10" max="270" style="width:80px; padding:5px 8px;">
+                                </div>
+                                <button type="button" class="btn-sm" onclick="previewLocalAudio()" style="padding:6px 12px;">▶ Vorhören</button>
+                                <button type="button" class="btn-sm success" id="btnSaveLocalExtract" onclick="saveLocalAudio()" style="padding:6px 12px;">✓ Als theme.mp3 speichern</button>
+                            </div>
+                            <div id="localAudioWrap" style="display:none; margin-top:10px;">
+                                <audio id="localExtractAudio" controls style="width:100%; height:34px;"></audio>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -4273,6 +4695,99 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 }}
             }}
 
+            async function toggleLocalExtractBox() {{
+                const box = document.getElementById('localExtractBox');
+                const chev = document.getElementById('localExtractChevron');
+                if (!box) return;
+                if (box.style.display === 'none') {{
+                    box.style.display = 'block';
+                    if (chev) chev.innerText = '▲';
+                    await loadLocalVideoInfo();
+                }} else {{
+                    box.style.display = 'none';
+                    if (chev) chev.innerText = '▼';
+                }}
+            }}
+
+            async function loadLocalVideoInfo() {{
+                const statusEl = document.getElementById('localExtractStatus');
+                const ctrlEl = document.getElementById('localExtractControls');
+                const presetsEl = document.getElementById('localExtractPresets');
+                if (!statusEl || !currentModalItemId) return;
+                statusEl.innerText = 'Analysiere lokale Videodatei (Kapitel & Dauer)...';
+                ctrlEl.style.display = 'none';
+                try {{
+                    const resp = await fetch('/api/local-video-info/' + currentModalItemId);
+                    const data = await resp.json();
+                    if (!data.ok) {{
+                        statusEl.innerHTML = '<span style="color:#ff8585;">' + (data.msg || 'Nicht verfügbar') + '</span>';
+                        return;
+                    }}
+                    statusEl.innerHTML = '📄 <strong>' + data.filename + '</strong> <span style="color:#8b929a;">(Dauer: ' + data.duration_str + ')</span>';
+                    ctrlEl.style.display = 'block';
+                    const chips = [];
+                    (data.chapters || []).forEach(ch => {{
+                        chips.push({{ label: '📌 ' + ch.title + ' (' + ch.start_str + ')', start_str: ch.start_str, duration: ch.duration }});
+                    }});
+                    (data.presets || []).forEach(pr => {{
+                        chips.push({{ label: '⏱ ' + pr.label, start_str: pr.start_str, duration: pr.duration }});
+                    }});
+                    presetsEl.innerHTML = chips.map(c =>
+                        `<button type="button" class="btn-sm secondary" style="font-size:0.74rem; padding:3px 8px;" onclick="selectLocalPreset('${{c.start_str}}', ${{c.duration}})">${{c.label}}</button>`
+                    ).join('');
+                    if (chips.length > 0) {{
+                        document.getElementById('localStartInput').value = chips[0].start_str;
+                        document.getElementById('localDurInput').value = chips[0].duration;
+                    }}
+                }} catch (e) {{
+                    statusEl.innerHTML = '<span style="color:#ff8585;">Fehler: ' + e + '</span>';
+                }}
+            }}
+
+            function selectLocalPreset(startStr, dur) {{
+                document.getElementById('localStartInput').value = startStr;
+                document.getElementById('localDurInput').value = dur;
+                previewLocalAudio();
+            }}
+
+            function previewLocalAudio() {{
+                const startVal = document.getElementById('localStartInput').value.trim() || '00:00';
+                const durVal = parseInt(document.getElementById('localDurInput').value || '60', 10);
+                const wrap = document.getElementById('localAudioWrap');
+                const audio = document.getElementById('localExtractAudio');
+                if (!wrap || !audio) return;
+                wrap.style.display = 'block';
+                audio.src = '/api/local-audio-preview/' + currentModalItemId + '?start=' + encodeURIComponent(startVal) + '&duration=' + durVal + '&t=' + Date.now();
+                audio.volume = 0.5;
+                audio.play().catch(e => console.error('Local Preview Error:', e));
+            }}
+
+            async function saveLocalAudio() {{
+                const btn = document.getElementById('btnSaveLocalExtract');
+                const startVal = document.getElementById('localStartInput').value.trim() || '00:00';
+                const durVal = parseInt(document.getElementById('localDurInput').value || '60', 10);
+                if (btn) {{ btn.disabled = true; btn.innerText = '⏳ Extrahiere...'; }}
+                try {{
+                    const resp = await fetch('/api/extract-local-theme/' + currentModalItemId, {{
+                        method: 'POST',
+                        headers: {{ 'Content-Type': 'application/json' }},
+                        body: JSON.stringify({{ start_sec: startVal, duration_sec: durVal }})
+                    }});
+                    const data = await resp.json();
+                    if (data.ok) {{
+                        const itemId = currentModalItemId;
+                        closeModal('themeModal');
+                        markItemCompleted(itemId, data.video_title || 'Lokal extrahiert', true);
+                    }} else {{
+                        alert('Fehler: ' + (data.msg || 'Unbekannt'));
+                    }}
+                }} catch (e) {{
+                    alert('Fehler beim Speichern: ' + e);
+                }} finally {{
+                    if (btn) {{ btn.disabled = false; btn.innerText = '✓ Als theme.mp3 speichern'; }}
+                }}
+            }}
+
             function closeModal(id) {{
                 const modal = document.getElementById(id);
                 if (modal) {{
@@ -4305,6 +4820,14 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 if (srcSel) srcSel.value = 'all';
                 const banner = document.getElementById('themeMetadataBanner');
                 if (banner) banner.style.display = 'none';
+                const locBox = document.getElementById('localExtractBox');
+                if (locBox) locBox.style.display = 'none';
+                const locChev = document.getElementById('localExtractChevron');
+                if (locChev) locChev.innerText = '▼';
+                const locAudio = document.getElementById('localExtractAudio');
+                if (locAudio) {{ locAudio.pause(); locAudio.removeAttribute('src'); }}
+                const locWrap = document.getElementById('localAudioWrap');
+                if (locWrap) locWrap.style.display = 'none';
                 modal.style.display = 'flex';
 
                 await fetchCandidates(true);
@@ -4934,7 +5457,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v48</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v49</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -5073,6 +5596,34 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 </div>
 
                 <div id="themeModalList" style="display:none;"></div>
+
+                <div style="margin-top:16px; border-top:1px solid #2b2f38; padding-top:12px;">
+                    <button type="button" class="btn-sm secondary" onclick="toggleLocalExtractBox()" style="width:100%; text-align:left; display:flex; justify-content:space-between; align-items:center; padding:8px 12px;">
+                        <span>🎞️ Aus lokaler Videodatei extrahieren (Fallback)</span>
+                        <span id="localExtractChevron">▼</span>
+                    </button>
+                    <div id="localExtractBox" style="display:none; margin-top:10px; background:#14171c; border:1px solid #2b2f38; border-radius:6px; padding:12px;">
+                        <div id="localExtractStatus" style="font-size:0.82rem; color:#8b929a;">Lade Video-Informationen...</div>
+                        <div id="localExtractControls" style="display:none; margin-top:10px;">
+                            <div id="localExtractPresets" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;"></div>
+                            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end;">
+                                <div>
+                                    <label style="display:block; font-size:0.75rem; color:#8b929a; margin-bottom:3px;">Startzeit (MM:SS / HH:MM:SS)</label>
+                                    <input type="text" id="localStartInput" value="00:00" style="width:120px; padding:5px 8px;">
+                                </div>
+                                <div>
+                                    <label style="display:block; font-size:0.75rem; color:#8b929a; margin-bottom:3px;">Länge (Sek.)</label>
+                                    <input type="number" id="localDurInput" value="60" min="10" max="270" style="width:80px; padding:5px 8px;">
+                                </div>
+                                <button type="button" class="btn-sm" onclick="previewLocalAudio()" style="padding:6px 12px;">▶ Vorhören</button>
+                                <button type="button" class="btn-sm success" id="btnSaveLocalExtract" onclick="saveLocalAudio()" style="padding:6px 12px;">✓ Als theme.mp3 speichern</button>
+                            </div>
+                            <div id="localAudioWrap" style="display:none; margin-top:10px;">
+                                <audio id="localExtractAudio" controls style="width:100%; height:34px;"></audio>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -5172,6 +5723,99 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 }}
             }}
 
+            async function toggleLocalExtractBox() {{
+                const box = document.getElementById('localExtractBox');
+                const chev = document.getElementById('localExtractChevron');
+                if (!box) return;
+                if (box.style.display === 'none') {{
+                    box.style.display = 'block';
+                    if (chev) chev.innerText = '▲';
+                    await loadLocalVideoInfo();
+                }} else {{
+                    box.style.display = 'none';
+                    if (chev) chev.innerText = '▼';
+                }}
+            }}
+
+            async function loadLocalVideoInfo() {{
+                const statusEl = document.getElementById('localExtractStatus');
+                const ctrlEl = document.getElementById('localExtractControls');
+                const presetsEl = document.getElementById('localExtractPresets');
+                if (!statusEl || !currentModalItemId) return;
+                statusEl.innerText = 'Analysiere lokale Videodatei (Kapitel & Dauer)...';
+                ctrlEl.style.display = 'none';
+                try {{
+                    const resp = await fetch('/api/local-video-info/' + currentModalItemId);
+                    const data = await resp.json();
+                    if (!data.ok) {{
+                        statusEl.innerHTML = '<span style="color:#ff8585;">' + (data.msg || 'Nicht verfügbar') + '</span>';
+                        return;
+                    }}
+                    statusEl.innerHTML = '📄 <strong>' + data.filename + '</strong> <span style="color:#8b929a;">(Dauer: ' + data.duration_str + ')</span>';
+                    ctrlEl.style.display = 'block';
+                    const chips = [];
+                    (data.chapters || []).forEach(ch => {{
+                        chips.push({{ label: '📌 ' + ch.title + ' (' + ch.start_str + ')', start_str: ch.start_str, duration: ch.duration }});
+                    }});
+                    (data.presets || []).forEach(pr => {{
+                        chips.push({{ label: '⏱ ' + pr.label, start_str: pr.start_str, duration: pr.duration }});
+                    }});
+                    presetsEl.innerHTML = chips.map(c =>
+                        `<button type="button" class="btn-sm secondary" style="font-size:0.74rem; padding:3px 8px;" onclick="selectLocalPreset('${{c.start_str}}', ${{c.duration}})">${{c.label}}</button>`
+                    ).join('');
+                    if (chips.length > 0) {{
+                        document.getElementById('localStartInput').value = chips[0].start_str;
+                        document.getElementById('localDurInput').value = chips[0].duration;
+                    }}
+                }} catch (e) {{
+                    statusEl.innerHTML = '<span style="color:#ff8585;">Fehler: ' + e + '</span>';
+                }}
+            }}
+
+            function selectLocalPreset(startStr, dur) {{
+                document.getElementById('localStartInput').value = startStr;
+                document.getElementById('localDurInput').value = dur;
+                previewLocalAudio();
+            }}
+
+            function previewLocalAudio() {{
+                const startVal = document.getElementById('localStartInput').value.trim() || '00:00';
+                const durVal = parseInt(document.getElementById('localDurInput').value || '60', 10);
+                const wrap = document.getElementById('localAudioWrap');
+                const audio = document.getElementById('localExtractAudio');
+                if (!wrap || !audio) return;
+                wrap.style.display = 'block';
+                audio.src = '/api/local-audio-preview/' + currentModalItemId + '?start=' + encodeURIComponent(startVal) + '&duration=' + durVal + '&t=' + Date.now();
+                audio.volume = 0.5;
+                audio.play().catch(e => console.error('Local Preview Error:', e));
+            }}
+
+            async function saveLocalAudio() {{
+                const btn = document.getElementById('btnSaveLocalExtract');
+                const startVal = document.getElementById('localStartInput').value.trim() || '00:00';
+                const durVal = parseInt(document.getElementById('localDurInput').value || '60', 10);
+                if (btn) {{ btn.disabled = true; btn.innerText = '⏳ Extrahiere...'; }}
+                try {{
+                    const resp = await fetch('/api/extract-local-theme/' + currentModalItemId, {{
+                        method: 'POST',
+                        headers: {{ 'Content-Type': 'application/json' }},
+                        body: JSON.stringify({{ start_sec: startVal, duration_sec: durVal }})
+                    }});
+                    const data = await resp.json();
+                    if (data.ok) {{
+                        const itemId = currentModalItemId;
+                        closeModal('themeModal');
+                        markItemCompleted(itemId, data.video_title || 'Lokal extrahiert', true);
+                    }} else {{
+                        alert('Fehler: ' + (data.msg || 'Unbekannt'));
+                    }}
+                }} catch (e) {{
+                    alert('Fehler beim Speichern: ' + e);
+                }} finally {{
+                    if (btn) {{ btn.disabled = false; btn.innerText = '✓ Als theme.mp3 speichern'; }}
+                }}
+            }}
+
             function closeModal(id) {{
                 const modal = document.getElementById(id);
                 if (modal) {{
@@ -5204,6 +5848,14 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 if (srcSel) srcSel.value = 'all';
                 const banner = document.getElementById('themeMetadataBanner');
                 if (banner) banner.style.display = 'none';
+                const locBox = document.getElementById('localExtractBox');
+                if (locBox) locBox.style.display = 'none';
+                const locChev = document.getElementById('localExtractChevron');
+                if (locChev) locChev.innerText = '▼';
+                const locAudio = document.getElementById('localExtractAudio');
+                if (locAudio) {{ locAudio.pause(); locAudio.removeAttribute('src'); }}
+                const locWrap = document.getElementById('localAudioWrap');
+                if (locWrap) locWrap.style.display = 'none';
                 modal.style.display = 'flex';
 
                 await fetchCandidates(true);
