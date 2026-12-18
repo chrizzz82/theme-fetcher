@@ -1545,8 +1545,10 @@ def parse_time_to_sec(val: Union[str, int, float]) -> float:
     s = str(val or "").strip()
     if not s:
         return 0.0
+    if ":" not in s and s.count(".") >= 2:
+        s = s.replace(".", ":")
     if ":" in s:
-        parts = s.split(":")
+        parts = [p for p in s.split(":") if p.strip() != ""]
         try:
             nums = [float(p.strip().replace(",", ".")) for p in parts]
             if len(nums) == 2:
@@ -2438,19 +2440,26 @@ def api_local_audio_preview(item_id: str, start: str = "0", duration: int = 60):
         "-ss", str(start_sec),
         "-i", str(vfile),
         "-t", str(dur_sec),
-        "-vn",
+        "-vn", "-sn", "-dn",
         "-acodec", "libmp3lame",
         "-b:a", "128k",
         str(preview_mp3)
     ]
+    err_detail = "Audio-Vorschau konnte nicht extrahiert werden"
     try:
-        res = subprocess.run(cmd, capture_output=True, text=True, timeout=40)
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
         if res.returncode == 0 and preview_mp3.exists() and preview_mp3.stat().st_size > 1024:
             return FileResponse(preview_mp3, media_type="audio/mpeg", headers={"Accept-Ranges": "bytes"})
+        if res.stderr:
+            last_line = res.stderr.strip().splitlines()[-1]
+            err_detail = f"FFmpeg: {last_line[:120]}"
+    except subprocess.TimeoutExpired:
+        err_detail = "FFmpeg Zeitüberschreitung (>60s) bei dieser Stelle"
     except Exception as e:
         print(f"[Local Preview Fehler bei {vfile.name}] {e}")
+        err_detail = str(e)[:120]
 
-    raise HTTPException(status_code=500, detail="Audio-Vorschau konnte nicht extrahiert werden")
+    raise HTTPException(status_code=500, detail=err_detail)
 
 
 @app.post("/api/extract-local-theme/{item_id}")
@@ -2489,13 +2498,13 @@ def api_extract_local_theme(item_id: str, req: LocalExtractReq):
         "-ss", str(start_sec),
         "-i", str(vfile),
         "-t", str(dur_sec),
-        "-vn",
+        "-vn", "-sn", "-dn",
         "-acodec", "libmp3lame",
         "-b:a", "192k",
         str(temp_mp3)
     ]
     try:
-        res = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
         if res.returncode != 0 or not temp_mp3.exists() or temp_mp3.stat().st_size <= 1024:
             temp_mp3.unlink(missing_ok=True)
             return {"ok": False, "msg": "FFmpeg konnte keinen Audiostream extrahieren."}
@@ -2897,7 +2906,7 @@ def get_settings_page():
         <div class="nav-back">
             <a href="/">{get_t(cfg, "back_to_lib")}</a>
         </div>
-        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v49</span></h1>
+        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v50</span></h1>
 
         <form method="post" action="/settings">
             <div class="card">
@@ -3373,7 +3382,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v49</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v50</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -3525,16 +3534,17 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                             <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end;">
                                 <div>
                                     <label style="display:block; font-size:0.75rem; color:#8b929a; margin-bottom:3px;">Startzeit (MM:SS / HH:MM:SS)</label>
-                                    <input type="text" id="localStartInput" value="00:00" style="width:120px; padding:5px 8px;">
+                                    <input type="text" id="localStartInput" value="00:00" style="width:120px; padding:5px 8px;" onkeydown="if(event.key==='Enter'){{event.preventDefault(); previewLocalAudio();}}">
                                 </div>
                                 <div>
                                     <label style="display:block; font-size:0.75rem; color:#8b929a; margin-bottom:3px;">Länge (Sek.)</label>
-                                    <input type="number" id="localDurInput" value="60" min="10" max="270" style="width:80px; padding:5px 8px;">
+                                    <input type="number" id="localDurInput" value="60" min="10" max="270" style="width:80px; padding:5px 8px;" onkeydown="if(event.key==='Enter'){{event.preventDefault(); previewLocalAudio();}}">
                                 </div>
-                                <button type="button" class="btn-sm" onclick="previewLocalAudio()" style="padding:6px 12px;">▶ Vorhören</button>
+                                <button type="button" class="btn-sm" id="btnPreviewLocalExtract" onclick="previewLocalAudio()" style="padding:6px 12px;">▶ Vorhören</button>
                                 <button type="button" class="btn-sm success" id="btnSaveLocalExtract" onclick="saveLocalAudio()" style="padding:6px 12px;">✓ Als theme.mp3 speichern</button>
                             </div>
-                            <div id="localAudioWrap" style="display:none; margin-top:10px;">
+                            <div id="localPreviewStatus" style="display:none; font-size:0.78rem; margin-top:8px;"></div>
+                            <div id="localAudioWrap" style="display:none; margin-top:8px;">
                                 <audio id="localExtractAudio" controls style="width:100%; height:34px;"></audio>
                             </div>
                         </div>
@@ -3694,16 +3704,64 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 previewLocalAudio();
             }}
 
-            function previewLocalAudio() {{
+            async function previewLocalAudio() {{
                 const startVal = document.getElementById('localStartInput').value.trim() || '00:00';
-                const durVal = parseInt(document.getElementById('localDurInput').value || '60', 10);
+                const durRaw = parseInt(document.getElementById('localDurInput').value || '60', 10);
+                const durVal = isNaN(durRaw) ? 60 : Math.max(10, Math.min(270, durRaw));
                 const wrap = document.getElementById('localAudioWrap');
                 const audio = document.getElementById('localExtractAudio');
+                const btn = document.getElementById('btnPreviewLocalExtract');
+                const stEl = document.getElementById('localPreviewStatus');
                 if (!wrap || !audio) return;
-                wrap.style.display = 'block';
-                audio.src = '/api/local-audio-preview/' + currentModalItemId + '?start=' + encodeURIComponent(startVal) + '&duration=' + durVal + '&t=' + Date.now();
-                audio.volume = 0.5;
-                audio.play().catch(e => console.error('Local Preview Error:', e));
+
+                if (btn) {{ btn.disabled = true; btn.innerText = '⏳ Lädt...'; }}
+                if (stEl) {{
+                    stEl.style.display = 'block';
+                    stEl.style.color = '#7db2ff';
+                    stEl.innerText = '⏳ Extrahiere Vorschau ab ' + startVal + ' (' + durVal + 's)...';
+                }}
+                audio.pause();
+                const previewUrl = '/api/local-audio-preview/' + currentModalItemId + '?start=' + encodeURIComponent(startVal) + '&duration=' + durVal + '&t=' + Date.now();
+                try {{
+                    const resp = await fetch(previewUrl);
+                    if (!resp.ok) {{
+                        let errMsg = 'HTTP ' + resp.status;
+                        try {{
+                            const errJson = await resp.json();
+                            if (errJson && errJson.detail) errMsg = errJson.detail;
+                        }} catch (ignore) {{}}
+                        if (stEl) {{
+                            stEl.style.display = 'block';
+                            stEl.style.color = '#ff8585';
+                            stEl.innerText = '⚠️ ' + errMsg;
+                        }}
+                        return;
+                    }}
+                    const blob = await resp.blob();
+                    if (audio.dataset.blobUrl) {{
+                        try {{ URL.revokeObjectURL(audio.dataset.blobUrl); }} catch (ignore) {{}}
+                    }}
+                    const objUrl = URL.createObjectURL(blob);
+                    audio.dataset.blobUrl = objUrl;
+                    wrap.style.display = 'block';
+                    audio.src = objUrl;
+                    audio.load();
+                    audio.volume = 0.5;
+                    if (stEl) {{
+                        stEl.style.display = 'block';
+                        stEl.style.color = '#5ce69a';
+                        stEl.innerText = '▶ Vorschau ab ' + startVal + ' (' + durVal + 's)';
+                    }}
+                    audio.play().catch(e => console.error('Local Preview Error:', e));
+                }} catch (e) {{
+                    if (stEl) {{
+                        stEl.style.display = 'block';
+                        stEl.style.color = '#ff8585';
+                        stEl.innerText = '⚠️ Vorschau fehlgeschlagen: ' + e;
+                    }}
+                }} finally {{
+                    if (btn) {{ btn.disabled = false; btn.innerText = '▶ Vorhören'; }}
+                }}
             }}
 
             async function saveLocalAudio() {{
@@ -3768,6 +3826,10 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 if (locBox) locBox.style.display = 'none';
                 const locChev = document.getElementById('localExtractChevron');
                 if (locChev) locChev.innerText = '▼';
+                const locWrap = document.getElementById('localAudioWrap');
+                if (locWrap) locWrap.style.display = 'none';
+                const locPrevSt = document.getElementById('localPreviewStatus');
+                if (locPrevSt) {{ locPrevSt.style.display = 'none'; locPrevSt.innerText = ''; }}
                 const locAudio = document.getElementById('localExtractAudio');
                 if (locAudio) {{ locAudio.pause(); locAudio.removeAttribute('src'); }}
                 const locWrap = document.getElementById('localAudioWrap');
@@ -4429,7 +4491,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v49</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v50</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -4581,16 +4643,17 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                             <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end;">
                                 <div>
                                     <label style="display:block; font-size:0.75rem; color:#8b929a; margin-bottom:3px;">Startzeit (MM:SS / HH:MM:SS)</label>
-                                    <input type="text" id="localStartInput" value="00:00" style="width:120px; padding:5px 8px;">
+                                    <input type="text" id="localStartInput" value="00:00" style="width:120px; padding:5px 8px;" onkeydown="if(event.key==='Enter'){{event.preventDefault(); previewLocalAudio();}}">
                                 </div>
                                 <div>
                                     <label style="display:block; font-size:0.75rem; color:#8b929a; margin-bottom:3px;">Länge (Sek.)</label>
-                                    <input type="number" id="localDurInput" value="60" min="10" max="270" style="width:80px; padding:5px 8px;">
+                                    <input type="number" id="localDurInput" value="60" min="10" max="270" style="width:80px; padding:5px 8px;" onkeydown="if(event.key==='Enter'){{event.preventDefault(); previewLocalAudio();}}">
                                 </div>
-                                <button type="button" class="btn-sm" onclick="previewLocalAudio()" style="padding:6px 12px;">▶ Vorhören</button>
+                                <button type="button" class="btn-sm" id="btnPreviewLocalExtract" onclick="previewLocalAudio()" style="padding:6px 12px;">▶ Vorhören</button>
                                 <button type="button" class="btn-sm success" id="btnSaveLocalExtract" onclick="saveLocalAudio()" style="padding:6px 12px;">✓ Als theme.mp3 speichern</button>
                             </div>
-                            <div id="localAudioWrap" style="display:none; margin-top:10px;">
+                            <div id="localPreviewStatus" style="display:none; font-size:0.78rem; margin-top:8px;"></div>
+                            <div id="localAudioWrap" style="display:none; margin-top:8px;">
                                 <audio id="localExtractAudio" controls style="width:100%; height:34px;"></audio>
                             </div>
                         </div>
@@ -4750,16 +4813,64 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 previewLocalAudio();
             }}
 
-            function previewLocalAudio() {{
+            async function previewLocalAudio() {{
                 const startVal = document.getElementById('localStartInput').value.trim() || '00:00';
-                const durVal = parseInt(document.getElementById('localDurInput').value || '60', 10);
+                const durRaw = parseInt(document.getElementById('localDurInput').value || '60', 10);
+                const durVal = isNaN(durRaw) ? 60 : Math.max(10, Math.min(270, durRaw));
                 const wrap = document.getElementById('localAudioWrap');
                 const audio = document.getElementById('localExtractAudio');
+                const btn = document.getElementById('btnPreviewLocalExtract');
+                const stEl = document.getElementById('localPreviewStatus');
                 if (!wrap || !audio) return;
-                wrap.style.display = 'block';
-                audio.src = '/api/local-audio-preview/' + currentModalItemId + '?start=' + encodeURIComponent(startVal) + '&duration=' + durVal + '&t=' + Date.now();
-                audio.volume = 0.5;
-                audio.play().catch(e => console.error('Local Preview Error:', e));
+
+                if (btn) {{ btn.disabled = true; btn.innerText = '⏳ Lädt...'; }}
+                if (stEl) {{
+                    stEl.style.display = 'block';
+                    stEl.style.color = '#7db2ff';
+                    stEl.innerText = '⏳ Extrahiere Vorschau ab ' + startVal + ' (' + durVal + 's)...';
+                }}
+                audio.pause();
+                const previewUrl = '/api/local-audio-preview/' + currentModalItemId + '?start=' + encodeURIComponent(startVal) + '&duration=' + durVal + '&t=' + Date.now();
+                try {{
+                    const resp = await fetch(previewUrl);
+                    if (!resp.ok) {{
+                        let errMsg = 'HTTP ' + resp.status;
+                        try {{
+                            const errJson = await resp.json();
+                            if (errJson && errJson.detail) errMsg = errJson.detail;
+                        }} catch (ignore) {{}}
+                        if (stEl) {{
+                            stEl.style.display = 'block';
+                            stEl.style.color = '#ff8585';
+                            stEl.innerText = '⚠️ ' + errMsg;
+                        }}
+                        return;
+                    }}
+                    const blob = await resp.blob();
+                    if (audio.dataset.blobUrl) {{
+                        try {{ URL.revokeObjectURL(audio.dataset.blobUrl); }} catch (ignore) {{}}
+                    }}
+                    const objUrl = URL.createObjectURL(blob);
+                    audio.dataset.blobUrl = objUrl;
+                    wrap.style.display = 'block';
+                    audio.src = objUrl;
+                    audio.load();
+                    audio.volume = 0.5;
+                    if (stEl) {{
+                        stEl.style.display = 'block';
+                        stEl.style.color = '#5ce69a';
+                        stEl.innerText = '▶ Vorschau ab ' + startVal + ' (' + durVal + 's)';
+                    }}
+                    audio.play().catch(e => console.error('Local Preview Error:', e));
+                }} catch (e) {{
+                    if (stEl) {{
+                        stEl.style.display = 'block';
+                        stEl.style.color = '#ff8585';
+                        stEl.innerText = '⚠️ Vorschau fehlgeschlagen: ' + e;
+                    }}
+                }} finally {{
+                    if (btn) {{ btn.disabled = false; btn.innerText = '▶ Vorhören'; }}
+                }}
             }}
 
             async function saveLocalAudio() {{
@@ -4824,6 +4935,10 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 if (locBox) locBox.style.display = 'none';
                 const locChev = document.getElementById('localExtractChevron');
                 if (locChev) locChev.innerText = '▼';
+                const locWrap = document.getElementById('localAudioWrap');
+                if (locWrap) locWrap.style.display = 'none';
+                const locPrevSt = document.getElementById('localPreviewStatus');
+                if (locPrevSt) {{ locPrevSt.style.display = 'none'; locPrevSt.innerText = ''; }}
                 const locAudio = document.getElementById('localExtractAudio');
                 if (locAudio) {{ locAudio.pause(); locAudio.removeAttribute('src'); }}
                 const locWrap = document.getElementById('localAudioWrap');
@@ -5457,7 +5572,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v49</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v50</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -5609,16 +5724,17 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                             <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end;">
                                 <div>
                                     <label style="display:block; font-size:0.75rem; color:#8b929a; margin-bottom:3px;">Startzeit (MM:SS / HH:MM:SS)</label>
-                                    <input type="text" id="localStartInput" value="00:00" style="width:120px; padding:5px 8px;">
+                                    <input type="text" id="localStartInput" value="00:00" style="width:120px; padding:5px 8px;" onkeydown="if(event.key==='Enter'){{event.preventDefault(); previewLocalAudio();}}">
                                 </div>
                                 <div>
                                     <label style="display:block; font-size:0.75rem; color:#8b929a; margin-bottom:3px;">Länge (Sek.)</label>
-                                    <input type="number" id="localDurInput" value="60" min="10" max="270" style="width:80px; padding:5px 8px;">
+                                    <input type="number" id="localDurInput" value="60" min="10" max="270" style="width:80px; padding:5px 8px;" onkeydown="if(event.key==='Enter'){{event.preventDefault(); previewLocalAudio();}}">
                                 </div>
-                                <button type="button" class="btn-sm" onclick="previewLocalAudio()" style="padding:6px 12px;">▶ Vorhören</button>
+                                <button type="button" class="btn-sm" id="btnPreviewLocalExtract" onclick="previewLocalAudio()" style="padding:6px 12px;">▶ Vorhören</button>
                                 <button type="button" class="btn-sm success" id="btnSaveLocalExtract" onclick="saveLocalAudio()" style="padding:6px 12px;">✓ Als theme.mp3 speichern</button>
                             </div>
-                            <div id="localAudioWrap" style="display:none; margin-top:10px;">
+                            <div id="localPreviewStatus" style="display:none; font-size:0.78rem; margin-top:8px;"></div>
+                            <div id="localAudioWrap" style="display:none; margin-top:8px;">
                                 <audio id="localExtractAudio" controls style="width:100%; height:34px;"></audio>
                             </div>
                         </div>
@@ -5778,16 +5894,64 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 previewLocalAudio();
             }}
 
-            function previewLocalAudio() {{
+            async function previewLocalAudio() {{
                 const startVal = document.getElementById('localStartInput').value.trim() || '00:00';
-                const durVal = parseInt(document.getElementById('localDurInput').value || '60', 10);
+                const durRaw = parseInt(document.getElementById('localDurInput').value || '60', 10);
+                const durVal = isNaN(durRaw) ? 60 : Math.max(10, Math.min(270, durRaw));
                 const wrap = document.getElementById('localAudioWrap');
                 const audio = document.getElementById('localExtractAudio');
+                const btn = document.getElementById('btnPreviewLocalExtract');
+                const stEl = document.getElementById('localPreviewStatus');
                 if (!wrap || !audio) return;
-                wrap.style.display = 'block';
-                audio.src = '/api/local-audio-preview/' + currentModalItemId + '?start=' + encodeURIComponent(startVal) + '&duration=' + durVal + '&t=' + Date.now();
-                audio.volume = 0.5;
-                audio.play().catch(e => console.error('Local Preview Error:', e));
+
+                if (btn) {{ btn.disabled = true; btn.innerText = '⏳ Lädt...'; }}
+                if (stEl) {{
+                    stEl.style.display = 'block';
+                    stEl.style.color = '#7db2ff';
+                    stEl.innerText = '⏳ Extrahiere Vorschau ab ' + startVal + ' (' + durVal + 's)...';
+                }}
+                audio.pause();
+                const previewUrl = '/api/local-audio-preview/' + currentModalItemId + '?start=' + encodeURIComponent(startVal) + '&duration=' + durVal + '&t=' + Date.now();
+                try {{
+                    const resp = await fetch(previewUrl);
+                    if (!resp.ok) {{
+                        let errMsg = 'HTTP ' + resp.status;
+                        try {{
+                            const errJson = await resp.json();
+                            if (errJson && errJson.detail) errMsg = errJson.detail;
+                        }} catch (ignore) {{}}
+                        if (stEl) {{
+                            stEl.style.display = 'block';
+                            stEl.style.color = '#ff8585';
+                            stEl.innerText = '⚠️ ' + errMsg;
+                        }}
+                        return;
+                    }}
+                    const blob = await resp.blob();
+                    if (audio.dataset.blobUrl) {{
+                        try {{ URL.revokeObjectURL(audio.dataset.blobUrl); }} catch (ignore) {{}}
+                    }}
+                    const objUrl = URL.createObjectURL(blob);
+                    audio.dataset.blobUrl = objUrl;
+                    wrap.style.display = 'block';
+                    audio.src = objUrl;
+                    audio.load();
+                    audio.volume = 0.5;
+                    if (stEl) {{
+                        stEl.style.display = 'block';
+                        stEl.style.color = '#5ce69a';
+                        stEl.innerText = '▶ Vorschau ab ' + startVal + ' (' + durVal + 's)';
+                    }}
+                    audio.play().catch(e => console.error('Local Preview Error:', e));
+                }} catch (e) {{
+                    if (stEl) {{
+                        stEl.style.display = 'block';
+                        stEl.style.color = '#ff8585';
+                        stEl.innerText = '⚠️ Vorschau fehlgeschlagen: ' + e;
+                    }}
+                }} finally {{
+                    if (btn) {{ btn.disabled = false; btn.innerText = '▶ Vorhören'; }}
+                }}
             }}
 
             async function saveLocalAudio() {{
@@ -5852,6 +6016,10 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 if (locBox) locBox.style.display = 'none';
                 const locChev = document.getElementById('localExtractChevron');
                 if (locChev) locChev.innerText = '▼';
+                const locWrap = document.getElementById('localAudioWrap');
+                if (locWrap) locWrap.style.display = 'none';
+                const locPrevSt = document.getElementById('localPreviewStatus');
+                if (locPrevSt) {{ locPrevSt.style.display = 'none'; locPrevSt.innerText = ''; }}
                 const locAudio = document.getElementById('localExtractAudio');
                 if (locAudio) {{ locAudio.pause(); locAudio.removeAttribute('src'); }}
                 const locWrap = document.getElementById('localAudioWrap');
