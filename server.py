@@ -282,7 +282,9 @@ LANG_PACK = {
         "inherited_from": "Übernommen von",
         "loc_marker_start": "Start:",
         "loc_marker_end": "Ende:",
-        "loc_jump_start": "Zum Start"
+        "loc_jump_start": "Zum Start",
+        "jf_meta_ok": "📦 Jellyfin Collections-Mount ({path}): ✓ Erreichbar ({count} Ordner)",
+        "jf_meta_missing": "📦 Jellyfin Collections-Mount ({path}): ✕ Nicht gemountet (Collection-Themes nur lokal unter /data/collections)"
     },
     "en": {
         "app_title": "Theme Fetcher",
@@ -438,7 +440,9 @@ LANG_PACK = {
         "inherited_from": "Inherited from",
         "loc_marker_start": "Start:",
         "loc_marker_end": "End:",
-        "loc_jump_start": "Jump to start"
+        "loc_jump_start": "Jump to start",
+        "jf_meta_ok": "📦 Jellyfin Collections Mount ({path}): ✓ Reachable ({count} folders)",
+        "jf_meta_missing": "📦 Jellyfin Collections Mount ({path}): ✕ Not mounted (collection themes stored locally in /data/collections only)"
     }
 }
 def get_t(cfg: dict, key: str, **kwargs) -> str:
@@ -1081,7 +1085,12 @@ def check_item_theme(it: dict, existing: Optional[dict] = None, cfg: Optional[di
         candidates.append(resolve_media_path(str(p_dir)))
 
     raw_p = it.get("raw_path") or existing.get("raw_path")
-    if raw_p:
+    if it.get("type") == "Collection" and cfg:
+        jf_meta_dir = cfg.get("jf_metadata_dir", "/jellyfin-metadata")
+        jf_col_dir = find_jellyfin_boxset_dir(it.get("title", ""), jf_meta_dir, raw_path=raw_p or "")
+        if jf_col_dir:
+            candidates.append(jf_col_dir)
+    if raw_p and it.get("type") != "Collection":
         resolved = resolve_media_path(raw_p)
         if resolved.is_file() or str(resolved).lower().endswith(tuple(VIDEO_EXTS)):
             resolved = resolved.parent
@@ -1160,27 +1169,70 @@ def check_item_theme(it: dict, existing: Optional[dict] = None, cfg: Optional[di
     default_dir = str(candidates[0] if (candidates and candidates[0].exists()) else (it.get("dir") or "/media"))
     return False, default_dir, None
 
-def find_jellyfin_boxset_dir(title: str, jf_meta_base: str) -> Optional[Path]:
+def _clean_boxset_dirname(name: str) -> str:
+    return re.sub(r"[\[\(]\s*(boxset|collection|sammlung)\s*[\]\)]", "", name or "", flags=re.IGNORECASE).strip()
+
+def find_jellyfin_boxset_dir(title: str, jf_meta_base: str, raw_path: str = "") -> Optional[Path]:
     base = Path(jf_meta_base)
+    if raw_path:
+        rp = Path(raw_path.replace("\\", "/"))
+        if rp.exists() and rp.is_dir():
+            return rp
+        folder_name = rp.name
+        if folder_name and base.exists():
+            for cand in (
+                base / folder_name,
+                base / "collections" / folder_name,
+                base / "data" / "collections" / folder_name,
+            ):
+                if cand.exists() and cand.is_dir():
+                    return cand
+
     if not base.exists():
         return None
+
     target_slug = slugify(title)
-    try:
-        for p in base.rglob("*"):
-            if p.is_dir() and slugify(p.name) == target_slug:
-                if any(x in str(p).lower() for x in ("boxset", "collection", "metadata")):
-                    return p
-    except Exception:
-        pass
-    return None
+    clean_title = re.sub(r"\b(collection|reihe|sammlung|filmreihe)\b", "", title or "", flags=re.IGNORECASE).strip()
+    clean_target_slug = slugify(clean_title) if len(clean_title) >= 3 else ""
+
+    search_roots = [base]
+    for sub_name in ("collections", "data/collections"):
+        sub = base / sub_name
+        if sub.exists() and sub.is_dir():
+            search_roots.insert(0, sub)
+
+    fallback_match = None
+    for root_dir in search_roots:
+        try:
+            for root, dirs, _ in os.walk(root_dir):
+                rel_depth = len(Path(root).relative_to(root_dir).parts)
+                if rel_depth >= 3:
+                    dirs[:] = []
+                    continue
+                for d in dirs:
+                    d_clean = _clean_boxset_dirname(d)
+                    d_slug = slugify(d_clean)
+                    if not d_slug:
+                        continue
+                    if d_slug == target_slug or slugify(d) == target_slug:
+                        return Path(root) / d
+                    if clean_target_slug and not fallback_match:
+                        d_no_suffix = slugify(re.sub(r"\b(collection|reihe|sammlung|filmreihe)\b", "", d_clean, flags=re.IGNORECASE).strip())
+                        if d_no_suffix == clean_target_slug:
+                            fallback_match = Path(root) / d
+        except Exception:
+            pass
+    return fallback_match
 
 def sync_collection_theme(item: dict, mp3_path: Path, jf_meta_base: str):
     if item.get("type") != "Collection" or not mp3_path or not mp3_path.exists():
         return
-    jf_dir = find_jellyfin_boxset_dir(item["title"], jf_meta_base)
+    jf_dir = find_jellyfin_boxset_dir(item.get("title", ""), jf_meta_base, raw_path=item.get("raw_path", ""))
     if jf_dir:
         try:
-            shutil.copy2(mp3_path, jf_dir / "theme.mp3")
+            dest = jf_dir / "theme.mp3"
+            if dest.resolve() != mp3_path.resolve():
+                shutil.copy2(mp3_path, dest)
         except Exception as e:
             print(f"[Collection Sync Warnung] {e}")
 
@@ -1346,6 +1398,7 @@ def fetch_jellyfin_items(url: str, api_key: str, filter_type: Optional[str] = No
                     "original_title": item.get("OriginalTitle") or "",
                     "year": item.get("ProductionYear"),
                     "dir": str(col_dir),
+                    "raw_path": item.get("Path") or "",
                     "has_poster": has_image,
                     "tmdb_id": tmdb_id,
                     "imdb_id": imdb_id,
@@ -2184,6 +2237,15 @@ def run_scan(scope: str = "all"):
             inherit_collection_themes(state, cfg)
 
         if scope == "all":
+            jf_meta_path = Path(jf_meta)
+            if jf_meta_path.exists() and jf_meta_path.is_dir():
+                try:
+                    sub_cnt = sum(1 for p in jf_meta_path.iterdir() if p.is_dir())
+                except Exception:
+                    sub_cnt = 0
+                all_scanned_folders.append(get_t(cfg, "jf_meta_ok", path=str(jf_meta_path), count=sub_cnt))
+            else:
+                all_scanned_folders.append(get_t(cfg, "jf_meta_missing", path=str(jf_meta_path)))
             state["folders"] = all_scanned_folders
 
         save_state(state)
@@ -3153,7 +3215,7 @@ def get_settings_page():
         <div class="nav-back">
             <a href="/">{get_t(cfg, "back_to_lib")}</a>
         </div>
-        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v55</span></h1>
+        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v56</span></h1>
 
         <form method="post" action="/settings">
             <div class="card">
@@ -3629,7 +3691,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v55</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v56</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
