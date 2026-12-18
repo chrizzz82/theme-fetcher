@@ -279,6 +279,7 @@ LANG_PACK = {
         "loc_preset_credits": "Abspann (letzte {mins} Min)",
         "loc_cut_range": "Ausschnitt:",
         "loc_no_video": "Keine lokale Videodatei gefunden.",
+        "inherited_from": "Übernommen von",
         "loc_marker_start": "Start:",
         "loc_marker_end": "Ende:",
         "loc_jump_start": "Zum Start"
@@ -434,6 +435,7 @@ LANG_PACK = {
         "loc_preset_credits": "Credits (last {mins} min)",
         "loc_cut_range": "Selection:",
         "loc_no_video": "No local video file found.",
+        "inherited_from": "Inherited from",
         "loc_marker_start": "Start:",
         "loc_marker_end": "End:",
         "loc_jump_start": "Jump to start"
@@ -1182,6 +1184,60 @@ def sync_collection_theme(item: dict, mp3_path: Path, jf_meta_base: str):
         except Exception as e:
             print(f"[Collection Sync Warnung] {e}")
 
+def inherit_collection_themes(state: dict, cfg: dict) -> int:
+    items = state.get("items", {})
+    jf_meta = cfg.get("jf_metadata_dir", "/jellyfin-metadata")
+    movies = [it for it in items.values() if it.get("type") == "Film" and it.get("has_theme")]
+    movies_by_id = {it["id"]: it for it in movies}
+    inherited_label = get_t(cfg, "inherited_from")
+    updated = 0
+
+    for col in items.values():
+        if col.get("type") != "Collection" or col.get("has_theme"):
+            continue
+
+        chosen_movie = None
+        for cid in col.get("child_ids") or []:
+            cand = movies_by_id.get(cid)
+            if cand:
+                mp3 = Path(cand.get("dir", "")) / "theme.mp3"
+                if mp3.exists():
+                    chosen_movie = cand
+                    break
+
+        if not chosen_movie:
+            clean_col = re.sub(r"\b(collection|reihe|sammlung|filmreihe)\b", "", col.get("title", ""), flags=re.IGNORECASE).strip().lower()
+            if len(clean_col) >= 3:
+                matching = [
+                    m for m in movies
+                    if clean_col in (m.get("title") or "").lower() or clean_col in (m.get("original_title") or "").lower()
+                ]
+                matching.sort(key=lambda m: (int(str(m.get("year") or "9999")[:4]) if str(m.get("year") or "")[:4].isdigit() else 9999, (m.get("title") or "").lower()))
+                for cand in matching:
+                    mp3 = Path(cand.get("dir", "")) / "theme.mp3"
+                    if mp3.exists():
+                        chosen_movie = cand
+                        break
+
+        if chosen_movie:
+            src_mp3 = Path(chosen_movie["dir"]) / "theme.mp3"
+            col_dir = Path(col.get("dir") or (COLLECTIONS_DIR / f"{col['id']}_{slugify(col.get('title', 'col'))}"))
+            col_dir.mkdir(parents=True, exist_ok=True)
+            dest_mp3 = col_dir / "theme.mp3"
+            try:
+                shutil.copy2(src_mp3, dest_mp3)
+                sync_collection_theme(col, dest_mp3, jf_meta)
+                v_title = f"{inherited_label}: {chosen_movie['title']}"
+                col["dir"] = str(col_dir)
+                col["has_theme"] = True
+                col["video_id"] = f"inherited_{chosen_movie['id']}"
+                col["video_title"] = v_title
+                col["status"] = v_title
+                updated += 1
+            except Exception as e:
+                print(f"[Collection Inherit Warnung] {e}")
+    return updated
+
 def fetch_jellyfin_items(url: str, api_key: str, filter_type: Optional[str] = None) -> tuple[List[dict], List[str]]:
     if not url or not api_key:
         return [], []
@@ -1212,6 +1268,7 @@ def fetch_jellyfin_items(url: str, api_key: str, filter_type: Optional[str] = No
             params = {
                 "IncludeItemTypes": item_types,
                 "Recursive": "true",
+                "CollapseBoxSetItems": "false",
                 "Fields": "Path,ProductionYear,OriginalTitle,ImageTags,PrimaryImageAspectRatio,ProviderIds,Studios",
                 "EnableTotalRecordCount": "true",
                 "StartIndex": str(start_idx),
@@ -1261,6 +1318,25 @@ def fetch_jellyfin_items(url: str, api_key: str, filter_type: Optional[str] = No
                     continue
                 col_dir = COLLECTIONS_DIR / f"{item_id}_{slugify(title)}"
                 col_dir.mkdir(parents=True, exist_ok=True)
+                child_ids = []
+                try:
+                    c_resp = requests.get(
+                        f"{url}/Items",
+                        headers=headers,
+                        params={
+                            "ParentId": clean_id,
+                            "IncludeItemTypes": "Movie",
+                            "SortBy": "PremiereDate,ProductionYear,SortName",
+                            "SortOrder": "Ascending",
+                            "Limit": "25",
+                            "api_key": api_key.strip()
+                        },
+                        timeout=8
+                    )
+                    if c_resp.status_code == 200:
+                        child_ids = [f"jf_{ch['Id']}" for ch in c_resp.json().get("Items", []) if ch.get("Id")]
+                except Exception:
+                    pass
                 results.append({
                     "id": item_id,
                     "jf_raw_id": clean_id,
@@ -1274,7 +1350,8 @@ def fetch_jellyfin_items(url: str, api_key: str, filter_type: Optional[str] = No
                     "tmdb_id": tmdb_id,
                     "imdb_id": imdb_id,
                     "tvdb_id": tvdb_id,
-                    "studio": studio_name
+                    "studio": studio_name,
+                    "child_ids": child_ids
                 })
                 continue
 
@@ -1311,6 +1388,10 @@ def fetch_jellyfin_items(url: str, api_key: str, filter_type: Optional[str] = No
                 "tvdb_id": tvdb_id,
                 "studio": studio_name
             })
+        m_cnt = sum(1 for r in results if r["type"] == "Film")
+        s_cnt = sum(1 for r in results if r["type"] == "Serie")
+        c_cnt = sum(1 for r in results if r["type"] == "Collection")
+        scanned_folders.append(f"📊 Jellyfin: {m_cnt} Movies, {s_cnt} Series, {c_cnt} Collections")
     except Exception as e:
         print(f"[Jellyfin Fetch Fehler] {e}")
         scanned_folders.append(f"❌ Jellyfin Fetch Error: {e}")
@@ -2100,6 +2181,7 @@ def run_scan(scope: str = "all"):
 
         if not stop_requested:
             state["items"] = deduplicate_items_dict({**existing_other, **fresh_category_items})
+            inherit_collection_themes(state, cfg)
 
         if scope == "all":
             state["folders"] = all_scanned_folders
@@ -2199,6 +2281,8 @@ def run_download_queue(scope: str = "all"):
             state["items"][item_id] = it
             save_state(state)
 
+        if inherit_collection_themes(state, cfg) > 0:
+            save_state(state)
         if not stop_requested:
             scan_progress["current_step"] = get_t(cfg, "download_complete", down=scan_progress["new_downloaded"], fail=scan_progress["failed"])
     except Exception as e:
@@ -2678,6 +2762,7 @@ def api_extract_local_theme(item_id: str, req: LocalExtractReq):
         item["video_title"] = v_title
         item["status"] = v_title
         state["items"][item_id] = item
+        inherit_collection_themes(state, cfg)
         save_state(state)
         return {"ok": True, "video_title": v_title}
     except Exception as e:
@@ -2808,6 +2893,8 @@ def api_download_single(
                 scan_progress["last_completed_title"] = dl_res["msg"][:40]
 
             st["items"][item_id] = item
+            if dl_res["ok"]:
+                inherit_collection_themes(st, cfg)
             save_state(st)
         except Exception as e:
             scan_progress["processed"] = 1
@@ -3066,7 +3153,7 @@ def get_settings_page():
         <div class="nav-back">
             <a href="/">{get_t(cfg, "back_to_lib")}</a>
         </div>
-        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v54</span></h1>
+        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v55</span></h1>
 
         <form method="post" action="/settings">
             <div class="card">
@@ -3542,7 +3629,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v54</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v55</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
