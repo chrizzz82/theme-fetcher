@@ -1,6 +1,6 @@
 # Theme Fetcher
 
-A self-hosted Docker tool that finds, previews, and saves `theme.mp3` files for your Jellyfin and Plex libraries (movies, TV shows, and collections).
+Docker tool that finds, previews, and saves `theme.mp3` files for your Jellyfin and Plex libraries (movies, TV shows, and collections).
 
 I built this because existing theme plugins often miss German/regional releases, older movies, or collections, and frequently pull random covers, trailers, or dialogue clips instead of the actual score.
 
