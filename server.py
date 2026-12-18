@@ -2906,7 +2906,7 @@ def get_settings_page():
         <div class="nav-back">
             <a href="/">{get_t(cfg, "back_to_lib")}</a>
         </div>
-        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v50</span></h1>
+        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v51</span></h1>
 
         <form method="post" action="/settings">
             <div class="card">
@@ -3382,7 +3382,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v50</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v51</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -3832,8 +3832,6 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 if (locPrevSt) {{ locPrevSt.style.display = 'none'; locPrevSt.innerText = ''; }}
                 const locAudio = document.getElementById('localExtractAudio');
                 if (locAudio) {{ locAudio.pause(); locAudio.removeAttribute('src'); }}
-                const locWrap = document.getElementById('localAudioWrap');
-                if (locWrap) locWrap.style.display = 'none';
                 modal.style.display = 'flex';
 
                 await fetchCandidates(true);
@@ -4491,7 +4489,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v50</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v51</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -4941,8 +4939,6 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 if (locPrevSt) {{ locPrevSt.style.display = 'none'; locPrevSt.innerText = ''; }}
                 const locAudio = document.getElementById('localExtractAudio');
                 if (locAudio) {{ locAudio.pause(); locAudio.removeAttribute('src'); }}
-                const locWrap = document.getElementById('localAudioWrap');
-                if (locWrap) locWrap.style.display = 'none';
                 modal.style.display = 'flex';
 
                 await fetchCandidates(true);
@@ -5572,7 +5568,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v50</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v51</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -6022,8 +6018,6 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 if (locPrevSt) {{ locPrevSt.style.display = 'none'; locPrevSt.innerText = ''; }}
                 const locAudio = document.getElementById('localExtractAudio');
                 if (locAudio) {{ locAudio.pause(); locAudio.removeAttribute('src'); }}
-                const locWrap = document.getElementById('localAudioWrap');
-                if (locWrap) locWrap.style.display = 'none';
                 modal.style.display = 'flex';
 
                 await fetchCandidates(true);
