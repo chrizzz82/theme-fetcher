@@ -771,8 +771,93 @@ def query_wikidata_by_ids(imdb_id: str = "", tmdb_id: str = "", itype: str = "Fi
         pass
     return "", ""
 
+def query_itunes_and_deezer(search_title: str, composer_hint: str = "", itype: str = "Film") -> Tuple[str, str, str]:
+    clean = re.sub(r"[^\w\s\-']", " ", search_title or "").strip()
+    if not clean or len(clean) < 2:
+        return "", "", ""
+    title_words = [w.lower() for w in re.findall(r"\w+", clean) if len(w) >= 3]
+    theme_hints = (
+        "main title", "main theme", "opening", "theme from", "title theme",
+        "end credits", "end title", "intro", "titelmelodie", "prolog", "overture"
+    )
+
+    def _score_track(track_name: str, artist_name: str, album_name: str, genre_name: str = "") -> int:
+        tl = (track_name or "").lower()
+        al = (album_name or "").lower()
+        arl = (artist_name or "").lower()
+        gl = (genre_name or "").lower()
+        if any(bad in tl for bad in ("karaoke", "ringtone", "8-bit", "lullaby", "tribute", "cover", "piano version", "workout")):
+            return -100
+        if any(bad in al for bad in ("karaoke", "tribute", "ringtone", "lullaby", "made famous by")):
+            return -100
+        sc = 0
+        if "soundtrack" in gl or "soundtrack" in al or "motion picture" in al or "score" in al or "television" in al:
+            sc += 35
+        if title_words:
+            matched_alb = sum(1 for w in title_words if w in al)
+            matched_trk = sum(1 for w in title_words if w in tl)
+            if matched_alb == 0 and matched_trk == 0:
+                return -50
+            sc += int((max(matched_alb, matched_trk) / len(title_words)) * 40)
+        if composer_hint and composer_hint.lower() in arl:
+            sc += 40
+        if any(h in tl for h in theme_hints):
+            sc += 45
+        if "theme" in tl or "title" in tl:
+            sc += 20
+        return sc
+
+    try:
+        term = f"{clean} {composer_hint}".strip() if composer_hint else f"{clean} soundtrack"
+        resp = requests.get(
+            "https://itunes.apple.com/search",
+            params={"term": term, "media": "music", "entity": "song", "limit": "15"},
+            timeout=4
+        )
+        if resp.status_code == 200:
+            best_sc = 0
+            best_res = None
+            for r in resp.json().get("results", []):
+                tr = (r.get("trackName") or "").strip()
+                ar = (r.get("artistName") or "").strip()
+                al = (r.get("collectionName") or "").strip()
+                gn = (r.get("primaryGenreName") or "").strip()
+                sc = _score_track(tr, ar, al, gn)
+                if sc > best_sc and tr and ar:
+                    best_sc = sc
+                    best_res = (ar, tr, "iTunes/Apple Music")
+            if best_res and best_sc >= 35:
+                return best_res
+    except Exception:
+        pass
+
+    try:
+        q_dz = f"{clean} {composer_hint}".strip() if composer_hint else f"{clean} soundtrack"
+        resp = requests.get(
+            "https://api.deezer.com/search",
+            params={"q": q_dz, "limit": "15"},
+            timeout=4
+        )
+        if resp.status_code == 200:
+            best_sc = 0
+            best_res = None
+            for r in resp.json().get("data", []):
+                tr = (r.get("title") or "").strip()
+                ar = (r.get("artist", {}).get("name") or "").strip()
+                al = (r.get("album", {}).get("title") or "").strip()
+                sc = _score_track(tr, ar, al, "")
+                if sc > best_sc and tr and ar:
+                    best_sc = sc
+                    best_res = (ar, tr, "Deezer")
+            if best_res and best_sc >= 35:
+                return best_res
+    except Exception:
+        pass
+
+    return "", "", ""
+
 def discover_soundtrack(title: str, orig: str = "", tmdb_id: str = "", imdb_id: str = "", itype: str = "Film") -> dict:
-    info = {"title": "", "composer": "", "source": "", "display": "", "direct_url": "", "resolved_orig_title": ""}
+    info = {"title": "", "composer": "", "source": "", "display": "", "direct_url": "", "resolved_orig_title": "", "v": 48}
 
     if tmdb_id:
         scope_segment = "tv" if itype in ("Serie", "Series") else "movies"
@@ -792,18 +877,32 @@ def discover_soundtrack(title: str, orig: str = "", tmdb_id: str = "", imdb_id: 
         except Exception:
             pass
 
+    wd_comp = ""
+    wd_orig = ""
     if imdb_id or tmdb_id:
         wd_comp, wd_orig = query_wikidata_by_ids(imdb_id=imdb_id, tmdb_id=tmdb_id, itype=itype)
         if wd_orig:
             info["resolved_orig_title"] = wd_orig
-        if wd_comp:
-            info["composer"] = wd_comp
-            info["title"] = "Soundtrack"
-            info["source"] = "Wikidata (ID)"
-            info["display"] = f"{wd_comp} - Soundtrack"
-            return info
 
     effective_title = orig or info["resolved_orig_title"] or title
+    it_artist, it_track, it_src = query_itunes_and_deezer(effective_title, composer_hint=wd_comp, itype=itype)
+    if not it_track and title and title.lower() != effective_title.lower():
+        it_artist, it_track, it_src = query_itunes_and_deezer(title, composer_hint=wd_comp, itype=itype)
+
+    if it_track and it_artist:
+        info["composer"] = it_artist
+        info["title"] = it_track
+        info["source"] = it_src
+        info["display"] = f"{it_artist} - {it_track}"
+        return info
+
+    if wd_comp:
+        info["composer"] = wd_comp
+        info["title"] = "Soundtrack"
+        info["source"] = "Wikidata (ID)"
+        info["display"] = f"{wd_comp} - Soundtrack"
+        return info
+
     clean = re.sub(r"[^\w\s]", "", effective_title).strip()
     headers = {"User-Agent": "ThemeFetcher/1.6.0"}
     try:
@@ -860,7 +959,7 @@ def discover_soundtrack_info(item: dict) -> dict:
     cache = state.setdefault("soundtrack_cache", {})
     item_id = item.get("id", "")
     cached = cache.get(item_id)
-    if cached and (cached.get("source") or (not item.get("imdb_id") and not item.get("tmdb_id"))):
+    if cached and cached.get("v") == 48:
         if cached.get("resolved_orig_title") and item_id in state.get("items", {}) and not state["items"][item_id].get("original_title"):
             state["items"][item_id]["original_title"] = cached["resolved_orig_title"]
             save_state(state)
@@ -2533,7 +2632,7 @@ def get_settings_page():
         <div class="nav-back">
             <a href="/">{get_t(cfg, "back_to_lib")}</a>
         </div>
-        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v47</span></h1>
+        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v48</span></h1>
 
         <form method="post" action="/settings">
             <div class="card">
@@ -3009,7 +3108,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v47</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v48</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -3308,6 +3407,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                         const chipList = [];
                         if (data.original_title) chipList.push(data.original_title);
                         if (data.title && data.title.toLowerCase() !== (data.original_title || '').toLowerCase()) chipList.push(data.title);
+                        if (data.soundtrack_info && data.soundtrack_info.composer && data.soundtrack_info.title && !['soundtrack', 'theme song', 'titelmusik'].includes(data.soundtrack_info.title.toLowerCase())) chipList.push(data.soundtrack_info.composer + ' ' + data.soundtrack_info.title);
                         if (data.soundtrack_info && data.soundtrack_info.composer) chipList.push(data.soundtrack_info.composer + ' ' + (data.original_title || data.title || ''));
                         if (chipList.length > 0) {{
                             chipsBox.style.display = 'flex';
@@ -3935,7 +4035,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v47</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v48</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -4234,6 +4334,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                         const chipList = [];
                         if (data.original_title) chipList.push(data.original_title);
                         if (data.title && data.title.toLowerCase() !== (data.original_title || '').toLowerCase()) chipList.push(data.title);
+                        if (data.soundtrack_info && data.soundtrack_info.composer && data.soundtrack_info.title && !['soundtrack', 'theme song', 'titelmusik'].includes(data.soundtrack_info.title.toLowerCase())) chipList.push(data.soundtrack_info.composer + ' ' + data.soundtrack_info.title);
                         if (data.soundtrack_info && data.soundtrack_info.composer) chipList.push(data.soundtrack_info.composer + ' ' + (data.original_title || data.title || ''));
                         if (chipList.length > 0) {{
                             chipsBox.style.display = 'flex';
@@ -4833,7 +4934,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v47</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v48</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -5132,6 +5233,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                         const chipList = [];
                         if (data.original_title) chipList.push(data.original_title);
                         if (data.title && data.title.toLowerCase() !== (data.original_title || '').toLowerCase()) chipList.push(data.title);
+                        if (data.soundtrack_info && data.soundtrack_info.composer && data.soundtrack_info.title && !['soundtrack', 'theme song', 'titelmusik'].includes(data.soundtrack_info.title.toLowerCase())) chipList.push(data.soundtrack_info.composer + ' ' + data.soundtrack_info.title);
                         if (data.soundtrack_info && data.soundtrack_info.composer) chipList.push(data.soundtrack_info.composer + ' ' + (data.original_title || data.title || ''));
                         if (chipList.length > 0) {{
                             chipsBox.style.display = 'flex';
