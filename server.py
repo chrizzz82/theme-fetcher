@@ -512,10 +512,14 @@ def deduplicate_items_dict(raw_dict: dict) -> dict:
             p_dir = Path(raw_dir)
             if not p_dir.exists():
                 resolved = resolve_media_path(v.get("raw_path") or raw_dir)
-                if not resolved.exists():
-                    continue
-                v["dir"] = str(resolved)
-                raw_dir = str(resolved)
+                if resolved.exists():
+                    v["dir"] = str(resolved)
+                    raw_dir = str(resolved)
+                    v.pop("path_missing", None)
+                else:
+                    v["path_missing"] = True
+                    if not v.get("has_theme"):
+                        v["status"] = f"Pfad nicht gefunden: {raw_dir or v.get('raw_path', '')}"
 
         clean_t, parsed_y = clean_release_title(v.get("title", ""))
         eff_title_slug = slugify(clean_t)
@@ -526,16 +530,17 @@ def deduplicate_items_dict(raw_dict: dict) -> dict:
         norm_path = raw_dir.replace("\\", "/").rstrip("/").lower()
 
         keys = []
-        if tmdb:
-            keys.append(f"tmdb_{v_type}_{tmdb}")
-        if imdb:
-            keys.append(f"imdb_{v_type}_{imdb}")
         if norm_path and norm_path not in ("/media", "/data"):
-            keys.append(f"path_{norm_path}")
-        if eff_title_slug:
-            keys.append(f"slug_{v_type}_{eff_title_slug}_{eff_year}")
-            if not eff_year:
-                keys.append(f"slug_{v_type}_{eff_title_slug}")
+            keys.append(f"path_{v_type}_{norm_path}")
+        else:
+            if tmdb:
+                keys.append(f"tmdb_{v_type}_{tmdb}")
+            if imdb:
+                keys.append(f"imdb_{v_type}_{imdb}")
+            if eff_title_slug:
+                keys.append(f"slug_{v_type}_{eff_title_slug}_{eff_year}")
+                if not eff_year:
+                    keys.append(f"slug_{v_type}_{eff_title_slug}")
 
         matched_entry_id = None
         for key in keys:
@@ -1200,17 +1205,34 @@ def fetch_jellyfin_items(url: str, api_key: str, filter_type: Optional[str] = No
         print(f"[Jellyfin VirtualFolders Warnung] {e}")
 
     try:
-        params = {
-            "IncludeItemTypes": item_types,
-            "Recursive": "true",
-            "Fields": "Path,ProductionYear,OriginalTitle,ImageTags,PrimaryImageAspectRatio,ProviderIds,Studios",
-            "EnableTotalRecordCount": "true",
-            "api_key": api_key.strip()
-        }
-        resp = requests.get(f"{url}/Items", headers=headers, params=params, timeout=35)
-        resp.raise_for_status()
+        all_jf_raw_items = []
+        start_idx = 0
+        page_limit = 500
+        while True:
+            params = {
+                "IncludeItemTypes": item_types,
+                "Recursive": "true",
+                "Fields": "Path,ProductionYear,OriginalTitle,ImageTags,PrimaryImageAspectRatio,ProviderIds,Studios",
+                "EnableTotalRecordCount": "true",
+                "StartIndex": str(start_idx),
+                "Limit": str(page_limit),
+                "api_key": api_key.strip()
+            }
+            resp = requests.get(f"{url}/Items", headers=headers, params=params, timeout=45)
+            resp.raise_for_status()
+            payload = resp.json()
+            batch = payload.get("Items", [])
+            if not batch:
+                break
+            all_jf_raw_items.extend(batch)
+            total_rec = int(payload.get("TotalRecordCount") or 0)
+            start_idx += len(batch)
+            if total_rec and start_idx >= total_rec:
+                break
+            if len(batch) < page_limit or start_idx > 100000:
+                break
 
-        for item in resp.json().get("Items", []):
+        for item in all_jf_raw_items:
             item_type = item.get("Type")
             if item_type not in ("Movie", "Series", "BoxSet"):
                 continue
@@ -2014,9 +2036,11 @@ def run_scan(scope: str = "all"):
             it_type = it.get("type", "Film")
             it_title_slug = slugify(it.get("title", ""))
             it_year = it.get("year") or ""
-            unique_key = f"{it_type}_{it_title_slug}_{it_year}"
+            legacy_key = f"{it_type}_{it_title_slug}_{it_year}"
+            norm_dir = (it.get("dir") or "").replace("\\", "/").rstrip("/").lower()
+            unique_key = f"{it_type}_{norm_dir}" if norm_dir and it_type != "Collection" else it["id"]
 
-            existing = existing_same.get(it["id"]) or existing_same.get(unique_key) or {}
+            existing = existing_same.get(it["id"]) or existing_same.get(legacy_key) or {}
             
             merged = {**existing, **it}
             merged["dir"] = it["dir"]
@@ -3042,7 +3066,7 @@ def get_settings_page():
         <div class="nav-back">
             <a href="/">{get_t(cfg, "back_to_lib")}</a>
         </div>
-        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v53</span></h1>
+        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v54</span></h1>
 
         <form method="post" action="/settings">
             <div class="card">
@@ -3257,6 +3281,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     tab_ok = sum(1 for i in tab_items if i.get("has_theme"))
     tab_miss = tab_total - tab_ok
 
+    st_cache = state.get("soundtrack_cache", {})
     items = tab_items
     if q:
         items = [
@@ -3269,7 +3294,6 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
         items = [i for i in items if i.get("has_theme")]
 
     items.sort(key=lambda x: (x.get("has_theme", False), x.get("title", "").lower()))
-    st_cache = state.get("soundtrack_cache", {})
 
     del_confirm_msg = get_t(cfg, "btn_delete_confirm")
     rows = ""
@@ -3518,7 +3542,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v53</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v54</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
