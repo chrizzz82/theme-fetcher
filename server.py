@@ -278,7 +278,10 @@ LANG_PACK = {
         "loc_preset_start": "Anfang (erste 4 Min)",
         "loc_preset_credits": "Abspann (letzte {mins} Min)",
         "loc_cut_range": "Ausschnitt:",
-        "loc_no_video": "Keine lokale Videodatei gefunden."
+        "loc_no_video": "Keine lokale Videodatei gefunden.",
+        "loc_marker_start": "Start:",
+        "loc_marker_end": "Ende:",
+        "loc_jump_start": "Zum Start"
     },
     "en": {
         "app_title": "Theme Fetcher",
@@ -430,7 +433,10 @@ LANG_PACK = {
         "loc_preset_start": "Beginning (first 4 min)",
         "loc_preset_credits": "Credits (last {mins} min)",
         "loc_cut_range": "Selection:",
-        "loc_no_video": "No local video file found."
+        "loc_no_video": "No local video file found.",
+        "loc_marker_start": "Start:",
+        "loc_marker_end": "End:",
+        "loc_jump_start": "Jump to start"
     }
 }
 def get_t(cfg: dict, key: str, **kwargs) -> str:
@@ -2470,10 +2476,10 @@ def api_local_video_info(item_id: str):
             "label": get_t(cfg, "loc_preset_intro"),
             "start": 0,
             "start_str": "00:00",
-            "duration": min(240, dur or 240)
+            "duration": min(180, dur or 180)
         })
         if dur > 180:
-            win = min(240, dur)
+            win = min(180, dur)
             cred_start = max(0, dur - win)
             presets.append({
                 "label": get_t(cfg, "loc_preset_credits", mins=max(1, round(win / 60))),
@@ -2486,10 +2492,10 @@ def api_local_video_info(item_id: str):
             "label": get_t(cfg, "loc_preset_start"),
             "start": 0,
             "start_str": "00:00",
-            "duration": min(240, dur or 240)
+            "duration": min(180, dur or 180)
         })
         if dur > 180:
-            win = min(420, dur)
+            win = min(300, dur)
             cred_start = max(0, dur - win)
             presets.append({
                 "label": get_t(cfg, "loc_preset_credits", mins=max(1, round(win / 60))),
@@ -3036,7 +3042,7 @@ def get_settings_page():
         <div class="nav-back">
             <a href="/">{get_t(cfg, "back_to_lib")}</a>
         </div>
-        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v52</span></h1>
+        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v53</span></h1>
 
         <form method="post" action="/settings">
             <div class="card">
@@ -3512,7 +3518,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v52</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v53</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -3670,10 +3676,28 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                             <div id="localPreviewStatus" style="display:none; font-size:0.78rem; margin-bottom:6px;"></div>
                             <div id="localAudioWrap" style="display:none;">
                                 <audio id="localExtractAudio" controls style="width:100%; height:36px;" ontimeupdate="onLocalTimeUpdate()"></audio>
+                                <div id="localMarkerTrack" onclick="seekLocalBar(event)" title="Klick zum Springen" style="position:relative; height:18px; background:#1b2028; border:1px solid #2f3542; border-radius:4px; margin-top:8px; cursor:pointer; overflow:hidden;">
+                                    <div id="localMarkerRange" style="position:absolute; top:0; bottom:0; left:0%; width:30%; background:rgba(43, 125, 233, 0.35); border-left:3px solid #22c55e; border-right:3px solid #ef4444; pointer-events:none;"></div>
+                                    <div id="localPlayhead" style="position:absolute; top:0; bottom:0; left:0%; width:2px; background:#ffffff; pointer-events:none;"></div>
+                                </div>
+                                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:8px;">
+                                    <button type="button" class="btn-sm secondary" onclick="markCutPoint('start')" style="padding:5px 10px; border-left:3px solid #22c55e;">{get_t(cfg, "loc_cut_start")}</button>
+                                    <div style="display:inline-flex; align-items:center; gap:3px; background:#1b2028; border:1px solid #2f3542; border-radius:4px; padding:2px 6px;">
+                                        <span style="font-size:0.74rem; color:#4ade80;">{get_t(cfg, "loc_marker_start")}</span>
+                                        <button type="button" class="btn-sm secondary" onclick="nudgeCut('start', -2)" style="padding:1px 5px; font-size:0.72rem;">-2s</button>
+                                        <input type="text" id="localStartMarkerInput" value="00:00" onchange="applyMarkerInput('start')" onkeydown="if(event.key==='Enter'){{event.preventDefault(); applyMarkerInput('start');}}" style="width:68px; padding:2px 4px; font-size:0.78rem; font-family:monospace; text-align:center;">
+                                        <button type="button" class="btn-sm secondary" onclick="nudgeCut('start', 2)" style="padding:1px 5px; font-size:0.72rem;">+2s</button>
+                                    </div>
+                                    <button type="button" class="btn-sm secondary" onclick="markCutPoint('end')" style="padding:5px 10px; border-left:3px solid #ef4444;">{get_t(cfg, "loc_cut_end")}</button>
+                                    <div style="display:inline-flex; align-items:center; gap:3px; background:#1b2028; border:1px solid #2f3542; border-radius:4px; padding:2px 6px;">
+                                        <span style="font-size:0.74rem; color:#f87171;">{get_t(cfg, "loc_marker_end")}</span>
+                                        <button type="button" class="btn-sm secondary" onclick="nudgeCut('end', -2)" style="padding:1px 5px; font-size:0.72rem;">-2s</button>
+                                        <input type="text" id="localEndMarkerInput" value="01:30" onchange="applyMarkerInput('end')" onkeydown="if(event.key==='Enter'){{event.preventDefault(); applyMarkerInput('end');}}" style="width:68px; padding:2px 4px; font-size:0.78rem; font-family:monospace; text-align:center;">
+                                        <button type="button" class="btn-sm secondary" onclick="nudgeCut('end', 2)" style="padding:1px 5px; font-size:0.72rem;">+2s</button>
+                                    </div>
+                                </div>
                                 <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:8px; padding-top:8px; border-top:1px solid #262a33;">
-                                    <button type="button" class="btn-sm secondary" onclick="markCutPoint('start')" style="padding:5px 10px;">{get_t(cfg, "loc_cut_start")}</button>
-                                    <button type="button" class="btn-sm secondary" onclick="markCutPoint('end')" style="padding:5px 10px;">{get_t(cfg, "loc_cut_end")}</button>
-                                    <span id="localCutSummary" style="font-size:0.78rem; font-family:monospace; color:#9aa4b2; margin-left:4px;">00:00 → 01:00 (60s)</span>
+                                    <span id="localCutSummary" style="font-size:0.78rem; font-family:monospace; color:#9aa4b2;">00:00 → 01:30 (90s)</span>
                                     <div style="margin-left:auto; display:flex; gap:6px;">
                                         <button type="button" class="btn-sm" onclick="testLocalSelection()" style="padding:5px 10px;">{get_t(cfg, "loc_cut_test")}</button>
                                         <button type="button" class="btn-sm success" id="btnSaveLocalExtract" onclick="saveLocalAudio()" style="padding:5px 10px;">{get_t(cfg, "loc_cut_save")}</button>
@@ -3889,18 +3913,90 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 }}
             }}
 
+            function parseHmsToSec(str) {{
+                const parts = String(str || '').trim().replace(/\\./g, ':').split(':').map(p => parseFloat(p));
+                if (parts.some(isNaN)) return null;
+                if (parts.length === 1) return Math.max(0, parts[0]);
+                if (parts.length === 2) return Math.max(0, parts[0] * 60 + parts[1]);
+                if (parts.length === 3) return Math.max(0, parts[0] * 3600 + parts[1] * 60 + parts[2]);
+                return null;
+            }}
+
             function loadSegmentAtSlider() {{
                 const slider = document.getElementById('localVideoPosSlider');
                 if (!slider) return;
                 const s = parseInt(slider.value || '0', 10);
-                loadLocalSegment(s, 300);
+                loadLocalSegment(s, 180);
             }}
 
             function updateCutSummary() {{
                 const el = document.getElementById('localCutSummary');
-                if (!el) return;
+                const audio = document.getElementById('localExtractAudio');
+                const rangeBar = document.getElementById('localMarkerRange');
+                const sInp = document.getElementById('localStartMarkerInput');
+                const eInp = document.getElementById('localEndMarkerInput');
+                const total = (audio && audio.duration && !isNaN(audio.duration) && audio.duration > 0) ? audio.duration : localWindowDur;
+
                 const dur = Math.max(10, Math.min(270, Math.round(localCutEnd - localCutStart)));
-                el.innerText = I18N.cutRange + ' ' + formatTimeSec(localWindowStart + localCutStart) + ' → ' + formatTimeSec(localWindowStart + localCutEnd) + ' (' + dur + 's)';
+                if (sInp) sInp.value = formatTimeSec(localWindowStart + localCutStart);
+                if (eInp) eInp.value = formatTimeSec(localWindowStart + localCutEnd);
+                if (el) {{
+                    el.innerText = I18N.cutRange + ' ' + formatTimeSec(localWindowStart + localCutStart) + ' → ' + formatTimeSec(localWindowStart + localCutEnd) + ' (' + dur + 's)';
+                }}
+                if (rangeBar && total > 0) {{
+                    const leftPct = Math.max(0, Math.min(100, (localCutStart / total) * 100));
+                    const rightPct = Math.max(leftPct, Math.min(100, (localCutEnd / total) * 100));
+                    rangeBar.style.left = leftPct + '%';
+                    rangeBar.style.width = Math.max(1, rightPct - leftPct) + '%';
+                }}
+            }}
+
+            function applyMarkerInput(which) {{
+                const audio = document.getElementById('localExtractAudio');
+                const total = (audio && audio.duration && !isNaN(audio.duration) && audio.duration > 0) ? audio.duration : localWindowDur;
+                const inp = document.getElementById(which === 'start' ? 'localStartMarkerInput' : 'localEndMarkerInput');
+                if (!inp) return;
+                const absSec = parseHmsToSec(inp.value);
+                if (absSec === null) {{
+                    updateCutSummary();
+                    return;
+                }}
+                const relSec = Math.max(0, Math.min(total, absSec - localWindowStart));
+                if (which === 'start') {{
+                    localCutStart = Math.min(relSec, Math.max(0, total - 10));
+                    if (localCutEnd <= localCutStart + 10) {{
+                        localCutEnd = Math.min(total, localCutStart + 90);
+                    }}
+                }} else {{
+                    localCutEnd = Math.max(localCutStart + 10, relSec);
+                    if (localCutEnd - localCutStart > 270) {{
+                        localCutStart = localCutEnd - 270;
+                    }}
+                }}
+                updateCutSummary();
+            }}
+
+            function nudgeCut(which, delta) {{
+                const audio = document.getElementById('localExtractAudio');
+                const total = (audio && audio.duration && !isNaN(audio.duration) && audio.duration > 0) ? audio.duration : localWindowDur;
+                if (which === 'start') {{
+                    localCutStart = Math.max(0, Math.min(total - 10, localCutStart + delta));
+                    if (localCutEnd <= localCutStart + 10) {{
+                        localCutEnd = Math.min(total, localCutStart + 10);
+                    }}
+                }} else {{
+                    localCutEnd = Math.max(localCutStart + 10, Math.min(total, localCutEnd + delta));
+                }}
+                updateCutSummary();
+            }}
+
+            function seekLocalBar(ev) {{
+                const track = document.getElementById('localMarkerTrack');
+                const audio = document.getElementById('localExtractAudio');
+                if (!track || !audio || !audio.duration || isNaN(audio.duration)) return;
+                const rect = track.getBoundingClientRect();
+                const ratio = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
+                audio.currentTime = ratio * audio.duration;
             }}
 
             function markCutPoint(which) {{
@@ -3933,6 +4029,10 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
 
             function onLocalTimeUpdate() {{
                 const audio = document.getElementById('localExtractAudio');
+                const head = document.getElementById('localPlayhead');
+                if (audio && head && audio.duration && !isNaN(audio.duration) && audio.duration > 0) {{
+                    head.style.left = Math.max(0, Math.min(100, (audio.currentTime / audio.duration) * 100)) + '%';
+                }}
                 if (audio && localPlayStopAt !== null && audio.currentTime >= localPlayStopAt) {{
                     audio.pause();
                     localPlayStopAt = null;
@@ -3998,7 +4098,6 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                         stEl.innerText = '▶ ' + I18N.prevReady + ' (' + formatTimeSec(localWindowStart) + ')';
                     }}
                     audio.volume = 0.5;
-                    audio.play().catch(() => {{}});
                 }} catch (e) {{
                     if (stEl) {{
                         stEl.style.display = 'block';
