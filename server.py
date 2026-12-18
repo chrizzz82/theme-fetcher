@@ -133,7 +133,7 @@ LANG_PACK = {
         "movies": "Filme",
         "shows": "Serien",
         "collections": "Collections",
-        "libraries": "Eingelesene Mediatheken",
+        "libraries": "Mediatheken",
         "movies_plural": "Filme",
         "shows_plural": "Serien",
         "collections_plural": "Collections",
@@ -152,33 +152,33 @@ LANG_PACK = {
         "fetching_jf": "Lese Jellyfin ({scope}) ein...",
         "fetching_plex": "Lese Plex ({scope}) ein...",
         "scanning_local": "Prüfe lokale Ordner ({scope})...",
-        "scan_cancelled": "Scan abgebrochen!",
+        "scan_cancelled": "Scan abgebrochen",
         "scan_complete": "Scan abgeschlossen: {count} {scope} erfasst.",
         "scan_error": "Fehler beim Scan: {err}",
-        "init_queue": "Initialisiere Download-Warteschlange...",
-        "no_missing": "Keine fehlenden Themes in dieser Kategorie!",
-        "download_cancelled": "Download abgebrochen!",
+        "init_queue": "Initialisiere Warteschlange...",
+        "no_missing": "Keine fehlenden Themes in dieser Kategorie.",
+        "download_cancelled": "Download abgebrochen",
         "downloading_item": "Lade ({idx}/{total}): {title}...",
-        "download_complete": "Download fertig! {down} geladen, {fail} fehlgeschlagen.",
+        "download_complete": "Download abgeschlossen: {down} geladen, {fail} fehlgeschlagen.",
         "download_error": "Fehler beim Download: {err}",
         "searching_soundtrack": "Suche Soundtrack...",
         "no_soundtrack_found": "Kein Soundtrack gefunden",
-        "no_clean_theme": "Keine reine Titelmusik gefunden (nur Trailer/Szenen oder keine Treffer)",
+        "no_clean_theme": "Kein passendes Theme gefunden",
         "downloading_candidate": "Lade ({idx}/{total}): {title}...",
-        "mastering_audio": "Schneide Audio (Fade-In/Out)...",
-        "download_success": "Erfolgreich geladen!",
+        "mastering_audio": "Verarbeite Audio (Fade-In/Out)...",
+        "download_success": "Geladen",
         "error_prefix": "Fehler: ",
         "all_failed": "Alle Treffer fehlgeschlagen ({err})",
-        "op_in_progress": "Aktion läuft...",
+        "op_in_progress": "Vorgang läuft...",
         "processing": "Verarbeite...",
-        "downloaded_stat": "Erfolgreich geladen",
+        "downloaded_stat": "Geladen",
         "failed_stat": "Fehler",
-        "next_in_queue": "📋 Nächste in der Download-Warteschlange:",
-        "recently_finished": "✓ Zuletzt abgeschlossen:",
-        "no_more_queue": "Keine weiteren Titel in der Warteschlange.",
+        "next_in_queue": "Warteschlange:",
+        "recently_finished": "Zuletzt abgeschlossen:",
+        "no_more_queue": "Keine weiteren Einträge in der Warteschlange.",
         "filter_label": "Filter:",
         "all_pill": "Alle ({count})",
-        "missing_pill": "❌ Fehlt ({count})",
+        "missing_pill": "✕ Fehlt ({count})",
         "present_pill": "✓ Vorhanden ({count})",
         "search_placeholder": "{scope} durchsuchen...",
         "search_btn": "Suchen",
@@ -193,51 +193,92 @@ LANG_PACK = {
         "status_ready": "✓ Bereit",
         "no_entries": "Keine Einträge unter {scope} gefunden.",
         "btn_select": "🎵 Auswählen",
-        "btn_select_title": "Theme auswählen (Top Vorschläge vorhören)",
+        "btn_select_title": "Theme auswählen und vorhören",
         "btn_dl_placeholder": "YouTube URL...",
         "btn_dl_title": "Direkt laden",
-        "btn_recheck_title": "Nur diesen Eintrag neu prüfen",
+        "btn_recheck_title": "Eintrag neu prüfen",
         "btn_delete_confirm": "Theme löschen und sperren?",
-        "btn_delete_title": "Löschen & Blockieren",
-        "modal_title": "🎵 Theme-Vorschläge: {title}",
-        "modal_search_placeholder": "Titel / Komponist / YouTube URL...",
-        "modal_search_btn": "🔍 Neue Suche",
-        "modal_searching": "Suche Soundtrack-Kandidaten (MusicBrainz, ThemerrDB, YouTube)...",
-        "modal_identified": "🎯 <strong>Erkannter Soundtrack:</strong> {display} <span style=\"color:#8b929a;\">(Quelle: {source})</span>",
-        "modal_no_matches": "Keine passenden Soundtracks gefunden. Probiere einen anderen Suchbegriff oben!",
-        "modal_open_yt": "Auf YouTube öffnen ↗",
+        "btn_delete_title": "Löschen & sperren",
+        "edit_orig_title": "Originaltitel bearbeiten",
+        "edit_orig_prompt": "Originaltitel eingeben (leer lassen zum Zurücksetzen):",
+        "modal_title": "Theme-Auswahl: {title}",
+        "modal_search_placeholder": "Titel / Komponist / URL...",
+        "modal_search_btn": "🔍 Suchen",
+        "modal_clear_input": "Eingabefeld leeren",
+        "modal_src_all": "🌐 Alle (YT + SC + Archive)",
+        "modal_src_yt": "▶ YouTube",
+        "modal_src_sc": "☁️ SoundCloud",
+        "modal_src_archive": "🏛️ Archive.org",
+        "modal_searching": "Suche Kandidaten auf YouTube, SoundCloud & Archive.org...",
+        "modal_quick_search": "Schnellsuche:",
+        "modal_identified_lbl": "Soundtrack:",
+        "modal_source_lbl": "Quelle",
+        "modal_no_matches": "Keine Treffer gefunden. Anderen Suchbegriff verwenden.",
+        "modal_open_yt": "Öffnen ↗",
         "modal_length": "Länge: ",
         "modal_apply": "✓ Übernehmen",
         "modal_seek_mid": "⏩ Mitte",
         "modal_seek_title": "Zur Mitte springen (50%)",
-        "settings_saved_banner": "✓ Einstellungen erfolgreich gespeichert!",
+        "modal_search_err": "Suchfehler: ",
+        "settings_saved_banner": "✓ Einstellungen gespeichert",
         "sec_servers": "🎬 Medienserver (Jellyfin / Plex)",
-        "btn_test_jf": "🔌 Jellyfin Verbindung prüfen",
-        "btn_test_plex": "🍿 Plex Verbindung prüfen",
+        "btn_test_jf": "🔌 Jellyfin testen",
+        "btn_test_plex": "🍿 Plex testen",
+        "testing_jf": "Prüfe Jellyfin-Verbindung...",
+        "testing_plex": "Prüfe Plex-Verbindung...",
         "lbl_jf_url": "Jellyfin Server-Adresse & Port",
         "sub_jf_url": "z. B. <code>192.168.1.50:8096</code>",
         "lbl_jf_key": "Jellyfin API-Key",
-        "sub_jf_key": "Erstellt unter Jellyfin: Dashboard ➔ API-Schlüssel",
+        "sub_jf_key": "Jellyfin: Dashboard ➔ API-Schlüssel",
         "lbl_plex_url": "Plex Server-Adresse & Port (Optional)",
         "sub_plex_url": "z. B. <code>192.168.1.50:32400</code>",
         "lbl_plex_token": "Plex Token (Optional)",
         "sub_plex_token": "X-Plex-Token",
-        "sec_appearance": "🎨 Erscheinungsbild & Hintergrund",
-        "lbl_bg_url": "Hintergrundbild URL (Wallpaper / Film-Collage)",
-        "sub_bg_url": "Trage hier deine Wunsch-URL oder ein lokales Bild ein (Standard: Vintage Cinema Collage ohne störende Logos).",
+        "sec_appearance": "🎨 Hintergrund",
+        "lbl_bg_url": "Hintergrundbild URL",
+        "sub_bg_url": "URL oder lokaler Pfad zum Hintergrundbild",
         "sec_audio": "⚡ Audio & Download",
         "lbl_min_dur": "Min. Titellänge (Sek.)",
-        "sub_min_dur": "Filtert kurze Jingles heraus (Standard: 25s)",
+        "sub_min_dur": "Filtert kurze Intros/Logos (Standard: 25s)",
         "lbl_max_dur": "Max. Titellänge (Sek.)",
-        "sub_max_dur": "Filtert Alben und Endlos-Loops heraus (Standard: 270s)",
-        "lbl_fade": "<strong>Fade-In / Fade-Out:</strong> 1.5s sanft anblenden, 3s sanft ausblenden",
+        "sub_max_dur": "Filtert Alben und lange Loops (Standard: 270s)",
+        "lbl_fade": "<strong>Fade-In / Fade-Out:</strong> 1,5s Einblenden, 3,0s Ausblenden",
         "sec_lang": "🌐 Sprache / Language",
         "lbl_lang": "Oberfläche",
         "btn_save_settings": "💾 Einstellungen speichern",
         "btn_cancel_settings": "Abbrechen",
         "lib_title": "Mediatheken & Verzeichnisse",
         "lib_desc": "Erfasste Bibliotheken und Pfade:",
-        "lib_empty": "Keine Bibliotheken erfasst. Klicke auf 'Alles scannen'!"
+        "lib_empty": "Keine Bibliotheken erfasst. 'Alles scannen' starten.",
+        "dl_started": "Download gestartet...",
+        "loading_theme": "Lade Theme...",
+        "scan_done_reload": "Scan beendet – aktualisiere Ansicht...",
+        "dl_done": "Download beendet.",
+        "done_generic": "Abgeschlossen",
+        "more_items": "weitere",
+        "save_error": "Fehler beim Speichern",
+        "req_failed": "Anfrage fehlgeschlagen: ",
+        "loc_btn_title": "🎞️ Aus lokaler Videodatei extrahieren & zuschneiden",
+        "loc_loading": "Lade Video-Informationen...",
+        "loc_analyzing": "Analysiere Videodatei...",
+        "loc_not_avail": "Nicht verfügbar",
+        "loc_duration": "Dauer",
+        "loc_pos_label": "Position im Video:",
+        "loc_load_pos": "Bereich laden",
+        "loc_preview_loading": "Lade Audiobereich",
+        "loc_preview_ready": "Bereich geladen – abspielen und Start/Ende markieren",
+        "loc_preview_err": "Vorschau fehlgeschlagen: ",
+        "loc_cut_start": "✂️ Start hier",
+        "loc_cut_end": "✂️ Ende hier",
+        "loc_cut_test": "▶ Ausschnitt testen",
+        "loc_cut_save": "✓ Ausschnitt als theme.mp3 speichern",
+        "loc_extracting": "Speichere...",
+        "loc_saved_fallback": "Lokal extrahiert",
+        "loc_preset_intro": "Intro (erste 4 Min)",
+        "loc_preset_start": "Anfang (erste 4 Min)",
+        "loc_preset_credits": "Abspann (letzte {mins} Min)",
+        "loc_cut_range": "Ausschnitt:",
+        "loc_no_video": "Keine lokale Videodatei gefunden."
     },
     "en": {
         "app_title": "Theme Fetcher",
@@ -263,33 +304,33 @@ LANG_PACK = {
         "fetching_jf": "Fetching Jellyfin ({scope})...",
         "fetching_plex": "Fetching Plex ({scope})...",
         "scanning_local": "Scanning local folders ({scope})...",
-        "scan_cancelled": "Scan cancelled!",
+        "scan_cancelled": "Scan cancelled",
         "scan_complete": "Scan complete: {count} {scope} indexed.",
         "scan_error": "Scan error: {err}",
         "init_queue": "Initializing download queue...",
-        "no_missing": "No missing themes in this category!",
-        "download_cancelled": "Download cancelled!",
+        "no_missing": "No missing themes in this category.",
+        "download_cancelled": "Download cancelled",
         "downloading_item": "Downloading ({idx}/{total}): {title}...",
-        "download_complete": "Download complete! {down} downloaded, {fail} failed.",
+        "download_complete": "Download complete: {down} downloaded, {fail} failed.",
         "download_error": "Download error: {err}",
         "searching_soundtrack": "Searching soundtrack...",
         "no_soundtrack_found": "No soundtrack found",
-        "no_clean_theme": "No clean theme music found (only trailers/scenes or no matches)",
+        "no_clean_theme": "No matching theme found",
         "downloading_candidate": "Downloading ({idx}/{total}): {title}...",
-        "mastering_audio": "Mastering audio (Fade-in/out)...",
-        "download_success": "Successfully downloaded!",
+        "mastering_audio": "Processing audio (Fade-in/out)...",
+        "download_success": "Downloaded",
         "error_prefix": "Error: ",
         "all_failed": "All candidates failed ({err})",
         "op_in_progress": "Operation in progress...",
         "processing": "Processing...",
         "downloaded_stat": "Downloaded",
         "failed_stat": "Failed",
-        "next_in_queue": "📋 Next in Download Queue:",
-        "recently_finished": "✓ Recently Finished:",
+        "next_in_queue": "Queue:",
+        "recently_finished": "Recently finished:",
         "no_more_queue": "No more items in queue.",
         "filter_label": "Filter:",
         "all_pill": "All ({count})",
-        "missing_pill": "❌ Missing ({count})",
+        "missing_pill": "✕ Missing ({count})",
         "present_pill": "✓ Present ({count})",
         "search_placeholder": "Search {scope}...",
         "search_btn": "Search",
@@ -304,56 +345,94 @@ LANG_PACK = {
         "status_ready": "✓ Ready",
         "no_entries": "No entries found in {scope}.",
         "btn_select": "🎵 Select",
-        "btn_select_title": "Select theme (preview top recommendations)",
-        "btn_dl_placeholder": "YouTube URL / query...",
+        "btn_select_title": "Select and preview theme",
+        "btn_dl_placeholder": "YouTube URL...",
         "btn_dl_title": "Download directly",
         "btn_recheck_title": "Re-check this item",
         "btn_delete_confirm": "Delete theme and block URL?",
         "btn_delete_title": "Delete & block",
-        "modal_title": "🎵 Theme Recommendations: {title}",
-        "modal_search_placeholder": "Title / Composer / YouTube URL...",
+        "edit_orig_title": "Edit original title",
+        "edit_orig_prompt": "Enter original title (leave empty to reset):",
+        "modal_title": "Theme Selection: {title}",
+        "modal_search_placeholder": "Title / Composer / URL...",
         "modal_search_btn": "🔍 Search",
-        "modal_searching": "Searching soundtrack candidates (MusicBrainz, Wikidata, YouTube)...",
-        "modal_identified": "🎯 <strong>Identified Soundtrack:</strong> {display} <span style=\"color:#8b929a;\">(Source: {source})</span>",
-        "modal_no_matches": "No matching soundtracks found. Try a different search query above!",
-        "modal_open_yt": "Open on YouTube ↗",
+        "modal_clear_input": "Clear input",
+        "modal_src_all": "🌐 All (YT + SC + Archive)",
+        "modal_src_yt": "▶ YouTube",
+        "modal_src_sc": "☁️ SoundCloud",
+        "modal_src_archive": "🏛️ Archive.org",
+        "modal_searching": "Searching candidates on YouTube, SoundCloud & Archive.org...",
+        "modal_quick_search": "Quick search:",
+        "modal_identified_lbl": "Soundtrack:",
+        "modal_source_lbl": "Source",
+        "modal_no_matches": "No matches found. Try a different search term.",
+        "modal_open_yt": "Open ↗",
         "modal_length": "Length: ",
         "modal_apply": "✓ Apply",
         "modal_seek_mid": "⏩ Mid",
         "modal_seek_title": "Jump to middle (50%)",
-        "settings_saved_banner": "✓ Settings saved successfully!",
-        "sec_local": "📁 1. Local Media Storage (Hard Drives & Mounts)",
-        "btn_test_path": "📂 Test Path",
-        "lbl_paths": "Container Media Path(s)",
-        "sub_paths": "Default: <code>/media</code>. Matches your Docker volume mount.",
-        "lbl_local_scan": "Enable local storage scan (automatically deduplicated with Jellyfin/Plex)",
-        "sec_servers": "🎬 2. Media Servers (Jellyfin / Plex)",
+        "modal_search_err": "Search error: ",
+        "settings_saved_banner": "✓ Settings saved",
+        "sec_servers": "🎬 Media Servers (Jellyfin / Plex)",
         "btn_test_jf": "🔌 Test Jellyfin",
         "btn_test_plex": "🍿 Test Plex",
+        "testing_jf": "Testing Jellyfin connection...",
+        "testing_plex": "Testing Plex connection...",
         "lbl_jf_url": "Jellyfin Server IP & Port",
-        "sub_jf_url": "Default Port: <strong>8096</strong> (e.g. <code>192.168.1.50:8096</code>)",
+        "sub_jf_url": "e.g. <code>192.168.1.50:8096</code>",
         "lbl_jf_key": "Jellyfin API Key",
-        "sub_jf_key": "Generated in Jellyfin: Dashboard ➔ API Keys",
+        "sub_jf_key": "Jellyfin: Dashboard ➔ API Keys",
         "lbl_plex_url": "Plex Server IP & Port (Optional)",
-        "sub_plex_url": "Default Port: <strong>32400</strong> (e.g. <code>192.168.1.50:32400</code>)",
+        "sub_plex_url": "e.g. <code>192.168.1.50:32400</code>",
         "lbl_plex_token": "Plex Token (Optional)",
-        "sub_plex_token": "Your personal X-Plex-Token",
-        "sec_audio": "⚡ 3. Download Criteria & Audio Mastering",
-        "lbl_min_dur": "Min. Track Duration (seconds)",
-        "sub_min_dur": "Prevents stingers, logos and sound effects (Default: 25s)",
-        "lbl_max_dur": "Max. Track Duration (seconds)",
-        "sub_max_dur": "Prevents full OST albums and long loops (Default: 270s)",
-        "lbl_fade": "<strong>Smooth Audio Fade-In & Fade-Out:</strong> 1.5s gentle fade-in, 3.0s fade-out",
-        "sec_lang": "🌐 4. Interface Language",
-        "lbl_lang": "Select UI Language",
-        "btn_save_settings": "💾 Save & Apply Settings",
+        "sub_plex_token": "X-Plex-Token",
+        "sec_appearance": "🎨 Background",
+        "lbl_bg_url": "Background Image URL",
+        "sub_bg_url": "URL or local path for background image",
+        "sec_audio": "⚡ Audio & Download",
+        "lbl_min_dur": "Min. Track Duration (sec)",
+        "sub_min_dur": "Filters short intros/logos (Default: 25s)",
+        "lbl_max_dur": "Max. Track Duration (sec)",
+        "sub_max_dur": "Filters full albums and long loops (Default: 270s)",
+        "lbl_fade": "<strong>Fade-In / Fade-Out:</strong> 1.5s fade-in, 3.0s fade-out",
+        "sec_lang": "🌐 Language",
+        "lbl_lang": "Interface Language",
+        "btn_save_settings": "💾 Save Settings",
         "btn_cancel_settings": "Cancel",
-        "lib_title": "Discovered Libraries & Media Directories:",
-        "lib_desc": "Overview of all storage paths and media server libraries indexed by Theme Fetcher:",
-        "lib_empty": "No libraries indexed yet. Click 'Scan All' to scan your media!"
+        "lib_title": "Libraries & Directories",
+        "lib_desc": "Indexed libraries and storage paths:",
+        "lib_empty": "No libraries indexed yet. Click 'Scan All'.",
+        "dl_started": "Download started...",
+        "loading_theme": "Loading theme...",
+        "scan_done_reload": "Scan finished – reloading view...",
+        "dl_done": "Download finished.",
+        "done_generic": "Completed",
+        "more_items": "more",
+        "save_error": "Error saving",
+        "req_failed": "Request failed: ",
+        "loc_btn_title": "🎞️ Extract & trim from local video file",
+        "loc_loading": "Loading video info...",
+        "loc_analyzing": "Analyzing video file...",
+        "loc_not_avail": "Not available",
+        "loc_duration": "Duration",
+        "loc_pos_label": "Position in video:",
+        "loc_load_pos": "Load segment",
+        "loc_preview_loading": "Loading audio segment",
+        "loc_preview_ready": "Segment loaded – play and mark start/end",
+        "loc_preview_err": "Preview failed: ",
+        "loc_cut_start": "✂️ Mark Start",
+        "loc_cut_end": "✂️ Mark End",
+        "loc_cut_test": "▶ Test Selection",
+        "loc_cut_save": "✓ Save Selection as theme.mp3",
+        "loc_extracting": "Saving...",
+        "loc_saved_fallback": "Locally extracted",
+        "loc_preset_intro": "Intro (first 4 min)",
+        "loc_preset_start": "Beginning (first 4 min)",
+        "loc_preset_credits": "Credits (last {mins} min)",
+        "loc_cut_range": "Selection:",
+        "loc_no_video": "No local video file found."
     }
 }
-
 def get_t(cfg: dict, key: str, **kwargs) -> str:
     lang = cfg.get("ui_language", "de")
     pack = LANG_PACK.get(lang, LANG_PACK["de"])
@@ -2296,7 +2375,7 @@ def api_theme_candidates(item_id: str, q: Optional[str] = None, source: str = "a
             "id": direct_u,
             "dom_id": "cand_direct",
             "url": direct_u,
-            "title": f"🎯 [Offiziell] {st_info.get('display') or 'Theme'}",
+            "title": f"[ThemerrDB] {st_info.get('display') or 'Theme'}",
             "duration": 180,
             "duration_str": "~03:00",
             "uploader": st_info.get("source", "Community-DB"),
@@ -2374,54 +2453,98 @@ class LocalExtractReq(BaseModel):
 @app.get("/api/local-video-info/{item_id}")
 def api_local_video_info(item_id: str):
     state = load_state()
+    cfg = load_config()
     item = state["items"].get(item_id)
     if not item:
-        return {"ok": False, "msg": "Eintrag nicht gefunden"}
+        return {"ok": False, "msg": "Item not found"}
 
     vfile = find_item_video_file(item)
     if not vfile:
-        return {"ok": False, "msg": "Keine lokale Videodatei in diesem Ordner gefunden."}
+        return {"ok": False, "msg": get_t(cfg, "loc_no_video")}
 
     probe = probe_video_chapters_and_duration(vfile)
     dur = probe["duration"]
     presets = []
     if item.get("type") == "Serie":
-        presets.append({"label": "Intro (00:00)", "start": 0, "start_str": "00:00", "duration": min(75, dur or 75)})
+        presets.append({
+            "label": get_t(cfg, "loc_preset_intro"),
+            "start": 0,
+            "start_str": "00:00",
+            "duration": min(240, dur or 240)
+        })
         if dur > 180:
-            presets.append({"label": "Nach Kaltstart (01:30)", "start": 90, "start_str": "01:30", "duration": 75})
+            win = min(240, dur)
+            cred_start = max(0, dur - win)
+            presets.append({
+                "label": get_t(cfg, "loc_preset_credits", mins=max(1, round(win / 60))),
+                "start": cred_start,
+                "start_str": format_hms(cred_start),
+                "duration": win
+            })
     else:
-        presets.append({"label": "Anfang (00:00)", "start": 0, "start_str": "00:00", "duration": min(90, dur or 90)})
-        if dur > 300:
-            cred_start = max(0, dur - 270)
-            presets.append({"label": f"Abspann (~{format_hms(cred_start)})", "start": cred_start, "start_str": format_hms(cred_start), "duration": 90})
+        presets.append({
+            "label": get_t(cfg, "loc_preset_start"),
+            "start": 0,
+            "start_str": "00:00",
+            "duration": min(240, dur or 240)
+        })
+        if dur > 180:
+            win = min(420, dur)
+            cred_start = max(0, dur - win)
+            presets.append({
+                "label": get_t(cfg, "loc_preset_credits", mins=max(1, round(win / 60))),
+                "start": cred_start,
+                "start_str": format_hms(cred_start),
+                "duration": win
+            })
+
+    chapters = []
+    for ch in probe["chapters"][:15]:
+        ch_dur = min(420, max(60, int(ch.get("duration") or 180)))
+        if dur > 0 and ch["start"] + ch_dur > dur:
+            ch_dur = max(15, dur - ch["start"])
+        chapters.append({
+            "title": ch["title"],
+            "start": ch["start"],
+            "start_str": ch["start_str"],
+            "duration": ch_dur
+        })
 
     return {
         "ok": True,
         "filename": vfile.name,
         "duration": dur,
         "duration_str": probe["duration_str"],
-        "chapters": probe["chapters"][:15],
+        "chapters": chapters,
         "presets": presets
     }
 
 
 @app.get("/api/local-audio-preview/{item_id}")
-def api_local_audio_preview(item_id: str, start: str = "0", duration: int = 60):
+def api_local_audio_preview(item_id: str, start: str = "0", duration: int = 240):
     state = load_state()
     item = state["items"].get(item_id)
     if not item:
-        raise HTTPException(status_code=404, detail="Eintrag nicht gefunden")
+        raise HTTPException(status_code=404, detail="Item not found")
 
     vfile = find_item_video_file(item)
     if not vfile:
-        raise HTTPException(status_code=404, detail="Keine lokale Videodatei gefunden")
+        raise HTTPException(status_code=404, detail="No local video file found")
+
+    probe = probe_video_chapters_and_duration(vfile)
+    total_dur = probe.get("duration") or 0
 
     start_sec = parse_time_to_sec(start)
-    dur_sec = max(10, min(270, int(duration)))
+    if total_dur > 10 and start_sec >= total_dur - 5:
+        start_sec = max(0.0, float(total_dur - 30))
+
+    dur_sec = max(10, min(480, int(duration)))
+    if total_dur > 0 and start_sec + dur_sec > total_dur:
+        dur_sec = max(5, int(total_dur - start_sec))
 
     preview_dir = Path("/tmp/theme_previews")
     preview_dir.mkdir(parents=True, exist_ok=True)
-    safe_key = hashlib.md5(f"{vfile}_{start_sec}_{dur_sec}".encode("utf-8")).hexdigest()[:16]
+    safe_key = hashlib.md5(f"{vfile}_{int(start_sec)}_{dur_sec}".encode("utf-8")).hexdigest()[:16]
     preview_mp3 = preview_dir / f"loc_{safe_key}.mp3"
 
     if preview_mp3.exists() and preview_mp3.stat().st_size > 1024:
@@ -2445,18 +2568,17 @@ def api_local_audio_preview(item_id: str, start: str = "0", duration: int = 60):
         "-b:a", "128k",
         str(preview_mp3)
     ]
-    err_detail = "Audio-Vorschau konnte nicht extrahiert werden"
+    err_detail = "Audio preview failed"
     try:
-        res = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=75)
         if res.returncode == 0 and preview_mp3.exists() and preview_mp3.stat().st_size > 1024:
             return FileResponse(preview_mp3, media_type="audio/mpeg", headers={"Accept-Ranges": "bytes"})
         if res.stderr:
             last_line = res.stderr.strip().splitlines()[-1]
             err_detail = f"FFmpeg: {last_line[:120]}"
     except subprocess.TimeoutExpired:
-        err_detail = "FFmpeg Zeitüberschreitung (>60s) bei dieser Stelle"
+        err_detail = "FFmpeg timeout (>75s)"
     except Exception as e:
-        print(f"[Local Preview Fehler bei {vfile.name}] {e}")
         err_detail = str(e)[:120]
 
     raise HTTPException(status_code=500, detail=err_detail)
@@ -2468,11 +2590,11 @@ def api_extract_local_theme(item_id: str, req: LocalExtractReq):
     cfg = load_config()
     item = state["items"].get(item_id)
     if not item:
-        return {"ok": False, "msg": "Eintrag nicht gefunden"}
+        return {"ok": False, "msg": "Item not found"}
 
     vfile = find_item_video_file(item)
     if not vfile:
-        return {"ok": False, "msg": "Keine lokale Videodatei gefunden"}
+        return {"ok": False, "msg": get_t(cfg, "loc_no_video")}
 
     target_dir = Path(item.get("dir", ""))
     if target_dir.is_file() or str(target_dir).lower().endswith(tuple(VIDEO_EXTS)):
@@ -2485,10 +2607,18 @@ def api_extract_local_theme(item_id: str, req: LocalExtractReq):
         test_write.write_text("ok")
         test_write.unlink()
     except Exception as e:
-        return {"ok": False, "msg": f"Keine Schreibrechte im Ordner {target_dir}: {e}"}
+        return {"ok": False, "msg": f"Write error in {target_dir}: {e}"}
+
+    probe = probe_video_chapters_and_duration(vfile)
+    total_dur = probe.get("duration") or 0
 
     start_sec = parse_time_to_sec(req.start_sec)
+    if total_dur > 10 and start_sec >= total_dur - 5:
+        start_sec = max(0.0, float(total_dur - 15))
     dur_sec = max(10, min(270, int(req.duration_sec)))
+    if total_dur > 0 and start_sec + dur_sec > total_dur:
+        dur_sec = max(5, int(total_dur - start_sec))
+
     temp_mp3 = target_dir / "theme_temp.mp3"
     output_mp3 = target_dir / "theme.mp3"
     temp_mp3.unlink(missing_ok=True)
@@ -2507,12 +2637,12 @@ def api_extract_local_theme(item_id: str, req: LocalExtractReq):
         res = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
         if res.returncode != 0 or not temp_mp3.exists() or temp_mp3.stat().st_size <= 1024:
             temp_mp3.unlink(missing_ok=True)
-            return {"ok": False, "msg": "FFmpeg konnte keinen Audiostream extrahieren."}
+            return {"ok": False, "msg": "FFmpeg could not extract audio stream."}
 
         post_process_audio(temp_mp3, output_mp3, dur_sec, fade=cfg.get("audio_fade", True))
         sync_collection_theme(item, output_mp3, cfg.get("jf_metadata_dir", "/jellyfin-metadata"))
 
-        v_title = f"Lokal ({vfile.name} @ {format_hms(start_sec)})"
+        v_title = f"Local ({vfile.name} @ {format_hms(start_sec)})"
         item["has_theme"] = True
         item["video_id"] = f"local_{int(start_sec)}_{dur_sec}"
         item["video_title"] = v_title
@@ -2522,7 +2652,7 @@ def api_extract_local_theme(item_id: str, req: LocalExtractReq):
         return {"ok": True, "video_title": v_title}
     except Exception as e:
         temp_mp3.unlink(missing_ok=True)
-        return {"ok": False, "msg": f"Fehler beim Extrahieren: {e}"}
+        return {"ok": False, "msg": f"Extract error: {e}"}
 
 @app.get("/api/progress")
 def get_progress():
@@ -2906,7 +3036,7 @@ def get_settings_page():
         <div class="nav-back">
             <a href="/">{get_t(cfg, "back_to_lib")}</a>
         </div>
-        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v51</span></h1>
+        <h1>⚙️ {get_t(cfg, "settings_title")} <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v52</span></h1>
 
         <form method="post" action="/settings">
             <div class="card">
@@ -2999,7 +3129,7 @@ def get_settings_page():
                 const resEl = document.getElementById('res_jf');
                 resEl.className = 'test-result';
                 resEl.style.display = 'block';
-                resEl.innerText = 'Testing connection to Jellyfin...';
+                resEl.innerText = {json.dumps(get_t(cfg, "testing_jf"))};
                 
                 const url = document.getElementById('cfg_jf_url').value;
                 const apiKey = document.getElementById('cfg_jf_key').value;
@@ -3029,7 +3159,7 @@ def get_settings_page():
                 const resEl = document.getElementById('res_plex');
                 resEl.className = 'test-result';
                 resEl.style.display = 'block';
-                resEl.innerText = 'Testing connection to Plex...';
+                resEl.innerText = {json.dumps(get_t(cfg, "testing_plex"))};
                 
                 const url = document.getElementById('cfg_plex_url').value;
                 const token = document.getElementById('cfg_plex_token').value;
@@ -3293,7 +3423,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
             audio {{ height: 32px; width: 190px; }}
             .banner {{ background: #1d4d32; color: #5ce69a; padding: 10px 16px; border-radius: 6px; margin-bottom: 16px; font-weight: 500; }}
             
-            /* HIGH-END PROGRESS & DOWNLOAD BAR */
+            
             @keyframes shimmer {{
                 0% {{ background-position: -200% 0; }}
                 100% {{ background-position: 200% 0; }}
@@ -3356,13 +3486,13 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 transition: width 0.3s;
             }}
             
-            /* TABS */
+            
             .tab-nav {{ display: flex; gap: 8px; margin-bottom: 14px; border-bottom: 1px solid var(--border); padding-bottom: 8px; flex-wrap: wrap; }}
             .tab-btn {{ background: transparent; color: var(--text-muted); border: 1px solid transparent; padding: 8px 16px; border-radius: 6px; font-size: 0.95rem; cursor: pointer; text-decoration: none; font-weight: 600; }}
             .tab-btn:hover {{ background: #20242b; color: #fff; }}
             .tab-btn.active {{ background: #2b7de9; color: #fff; }}
             
-            /* FILTER PILLS */
+            
             .pill-filter {{ display: flex; gap: 8px; align-items: center; flex-wrap:wrap; }}
             .pill {{ background: #20242b; color: var(--text-muted); border: 1px solid #2d323b; padding: 5px 12px; border-radius: 20px; font-size: 0.85rem; text-decoration: none; font-weight: 500; cursor: pointer; }}
             .pill:hover {{ color: #fff; border-color: #3f4552; }}
@@ -3370,7 +3500,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
             .pill.miss.active {{ background: #c93b3b; color: #fff; border-color: #c93b3b; }}
             .pill.ok.active {{ background: #28a745; color: #fff; border-color: #28a745; }}
 
-            /* MODAL DIALOG */
+            
             .modal-backdrop {{ position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.75); display: none; align-items: center; justify-content: center; z-index: 1000; }}
             .modal {{ background: rgba(18, 22, 29, 0.94); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 12px; width: 92%; max-width: 680px; padding: 24px; box-shadow: 0 16px 40px rgba(0,0,0,0.6); max-height: 90vh; overflow-y: auto; }}
             .modal h2 {{ margin-top: 0; font-size: 1.2rem; border-bottom: 1px solid var(--border); padding-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }}
@@ -3382,7 +3512,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     <body>
         <div class="header">
             <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v51</span></h1>
+                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v52</span></h1>
                 <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -3418,7 +3548,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
 
         {saved_banner}
 
-        <!-- LIVE FORTSCHRITTS- & WARTESCHLANGEN-KARTE -->
+        
         <div id="progressCard" class="progress-card" style="display:none;">
             <div style="display:flex; justify-content:space-between; align-items:center;">
                 <strong id="progStep" style="font-size:1.05rem;">{get_t(cfg, "op_in_progress")}</strong>
@@ -3440,7 +3570,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
             </div>
         </div>
 
-        <!-- REITER / TABS -->
+        
         <div class="tab-nav">
             <a href="/?tab=movies&filter_status={filter_status}{f'&q={q}' if q else ''}" class="tab-btn {'active' if clean_tab in ('movies', 'filme') else ''}">🎬 {get_t(cfg, "movies")} ({filme_ok}/{total_filme})</a>
             <a href="/?tab=shows&filter_status={filter_status}{f'&q={q}' if q else ''}" class="tab-btn {'active' if clean_tab in ('shows', 'serien') else ''}">📺 {get_t(cfg, "shows")} ({serien_ok}/{total_serien})</a>
@@ -3448,7 +3578,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
             <a href="/?tab=libraries" class="tab-btn {'active' if clean_tab in ('libraries', 'ordner') else ''}">📂 {get_t(cfg, "libraries")} ({len(scanned_folders)})</a>
         </div>
 
-        {'<!-- ORDNER TAB -->' if clean_tab in ('libraries', 'ordner') else ''}
+        {'' if clean_tab in ('libraries', 'ordner') else ''}
         <div style="display: {'block' if clean_tab in ('libraries', 'ordner') else 'none'}; background:var(--card-bg); padding:20px; border-radius:8px;">
             <h3 style="margin-top:0;">{get_t(cfg, "lib_title")}</h3>
             <p style="color:var(--text-muted); font-size:0.9rem;">{get_t(cfg, "lib_desc")}</p>
@@ -3457,7 +3587,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
             </ul>
         </div>
 
-        <!-- FILTER-LEISTE & TABELLE -->
+        
         <div style="display: {'none' if clean_tab in ('libraries', 'ordner') else 'block'};">
             <div style="background:var(--card-bg); padding:12px; border-radius:8px; margin-bottom:14px; display:flex; gap:14px; align-items:center; justify-content:space-between; flex-wrap:wrap;">
                 
@@ -3491,7 +3621,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
             </table>
         </div>
 
-        <!-- THEME AUSWAHL-MODAL -->
+        
         <div id="themeModal" class="modal-backdrop">
             <div class="modal">
                 <h2>
@@ -3504,48 +3634,51 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 <div style="display:flex; gap:6px; margin: 12px 0 8px 0; flex-wrap:wrap; align-items:center;">
                     <div style="position:relative; flex:1; min-width:200px; display:flex;">
                         <input type="text" id="themeSearchInput" placeholder="{get_t(cfg, 'modal_search_placeholder')}" style="flex:1; padding-right:28px;" onkeydown="if(event.key==='Enter'){{event.preventDefault(); fetchCandidates(false);}}">
-                        <button type="button" onclick="document.getElementById('themeSearchInput').value=''; document.getElementById('themeSearchInput').focus();" title="Eingabefeld leeren" style="position:absolute; right:4px; top:50%; transform:translateY(-50%); background:transparent; border:none; color:#8b929a; cursor:pointer; font-size:0.9rem; padding:2px 6px;">✕</button>
+                        <button type="button" onclick="document.getElementById('themeSearchInput').value=''; document.getElementById('themeSearchInput').focus();" title="{get_t(cfg, 'modal_clear_input')}" style="position:absolute; right:4px; top:50%; transform:translateY(-50%); background:transparent; border:none; color:#8b929a; cursor:pointer; font-size:0.9rem; padding:2px 6px;">✕</button>
                     </div>
                     <select id="themeSourceSelect" onchange="fetchCandidates(false)" style="padding:7px 10px; font-size:0.85rem; background:#1c2028; color:#e4e6eb; border:1px solid #323846; border-radius:6px;">
-                        <option value="all">🌐 Alle (YT + SC + Archive)</option>
-                        <option value="youtube">▶ YouTube</option>
-                        <option value="soundcloud">☁️ SoundCloud</option>
-                        <option value="archive">🏛️ Archive.org</option>
+                        <option value="all">{get_t(cfg, "modal_src_all")}</option>
+                        <option value="youtube">{get_t(cfg, "modal_src_yt")}</option>
+                        <option value="soundcloud">{get_t(cfg, "modal_src_sc")}</option>
+                        <option value="archive">{get_t(cfg, "modal_src_archive")}</option>
                     </select>
                     <button type="button" class="btn-sm" onclick="fetchCandidates(false)">{get_t(cfg, "modal_search_btn")}</button>
                 </div>
                 <div id="themeQuickChips" style="display:none; gap:6px; flex-wrap:wrap; margin-bottom:12px;"></div>
 
                 <div id="themeModalLoading" style="padding:25px; text-align:center; color:var(--text-muted);">
-                    Suche Soundtrack-Kandidaten auf YouTube, SoundCloud & Archive.org...
+                    {get_t(cfg, "modal_searching")}
                 </div>
 
                 <div id="themeModalList" style="display:none;"></div>
 
                 <div style="margin-top:16px; border-top:1px solid #2b2f38; padding-top:12px;">
                     <button type="button" class="btn-sm secondary" onclick="toggleLocalExtractBox()" style="width:100%; text-align:left; display:flex; justify-content:space-between; align-items:center; padding:8px 12px;">
-                        <span>🎞️ Aus lokaler Videodatei extrahieren (Fallback)</span>
+                        <span>{get_t(cfg, "loc_btn_title")}</span>
                         <span id="localExtractChevron">▼</span>
                     </button>
                     <div id="localExtractBox" style="display:none; margin-top:10px; background:#14171c; border:1px solid #2b2f38; border-radius:6px; padding:12px;">
-                        <div id="localExtractStatus" style="font-size:0.82rem; color:#8b929a;">Lade Video-Informationen...</div>
+                        <div id="localExtractStatus" style="font-size:0.82rem; color:#8b929a;">{get_t(cfg, "loc_loading")}</div>
                         <div id="localExtractControls" style="display:none; margin-top:10px;">
                             <div id="localExtractPresets" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;"></div>
-                            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end;">
-                                <div>
-                                    <label style="display:block; font-size:0.75rem; color:#8b929a; margin-bottom:3px;">Startzeit (MM:SS / HH:MM:SS)</label>
-                                    <input type="text" id="localStartInput" value="00:00" style="width:120px; padding:5px 8px;" onkeydown="if(event.key==='Enter'){{event.preventDefault(); previewLocalAudio();}}">
-                                </div>
-                                <div>
-                                    <label style="display:block; font-size:0.75rem; color:#8b929a; margin-bottom:3px;">Länge (Sek.)</label>
-                                    <input type="number" id="localDurInput" value="60" min="10" max="270" style="width:80px; padding:5px 8px;" onkeydown="if(event.key==='Enter'){{event.preventDefault(); previewLocalAudio();}}">
-                                </div>
-                                <button type="button" class="btn-sm" id="btnPreviewLocalExtract" onclick="previewLocalAudio()" style="padding:6px 12px;">▶ Vorhören</button>
-                                <button type="button" class="btn-sm success" id="btnSaveLocalExtract" onclick="saveLocalAudio()" style="padding:6px 12px;">✓ Als theme.mp3 speichern</button>
+                            <div id="localPosRow" style="display:none; align-items:center; gap:8px; margin-bottom:10px; background:#1b1f26; padding:6px 10px; border-radius:6px;">
+                                <span style="font-size:0.76rem; color:#8b929a; white-space:nowrap;">{get_t(cfg, "loc_pos_label")}</span>
+                                <input type="range" id="localVideoPosSlider" min="0" max="100" value="0" style="flex:1; cursor:pointer; accent-color:#2b7de9;" oninput="updateLocalPosLabel()">
+                                <span id="localVideoPosTime" style="font-size:0.78rem; font-family:monospace; color:#e4e6eb; min-width:58px;">00:00</span>
+                                <button type="button" class="btn-sm secondary" onclick="loadSegmentAtSlider()" style="font-size:0.75rem; padding:4px 8px;">{get_t(cfg, "loc_load_pos")}</button>
                             </div>
-                            <div id="localPreviewStatus" style="display:none; font-size:0.78rem; margin-top:8px;"></div>
-                            <div id="localAudioWrap" style="display:none; margin-top:8px;">
-                                <audio id="localExtractAudio" controls style="width:100%; height:34px;"></audio>
+                            <div id="localPreviewStatus" style="display:none; font-size:0.78rem; margin-bottom:6px;"></div>
+                            <div id="localAudioWrap" style="display:none;">
+                                <audio id="localExtractAudio" controls style="width:100%; height:36px;" ontimeupdate="onLocalTimeUpdate()"></audio>
+                                <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:8px; padding-top:8px; border-top:1px solid #262a33;">
+                                    <button type="button" class="btn-sm secondary" onclick="markCutPoint('start')" style="padding:5px 10px;">{get_t(cfg, "loc_cut_start")}</button>
+                                    <button type="button" class="btn-sm secondary" onclick="markCutPoint('end')" style="padding:5px 10px;">{get_t(cfg, "loc_cut_end")}</button>
+                                    <span id="localCutSummary" style="font-size:0.78rem; font-family:monospace; color:#9aa4b2; margin-left:4px;">00:00 → 01:00 (60s)</span>
+                                    <div style="margin-left:auto; display:flex; gap:6px;">
+                                        <button type="button" class="btn-sm" onclick="testLocalSelection()" style="padding:5px 10px;">{get_t(cfg, "loc_cut_test")}</button>
+                                        <button type="button" class="btn-sm success" id="btnSaveLocalExtract" onclick="saveLocalAudio()" style="padding:5px 10px;">{get_t(cfg, "loc_cut_save")}</button>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -3555,10 +3688,52 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
 
         <script>
             let currentModalItemId = null;
+            let localVideoDuration = 0;
+            let localWindowStart = 0;
+            let localWindowDur = 240;
+            let localCutStart = 0;
+            let localCutEnd = 60;
+            let localPlayStopAt = null;
 
-            // Audio-Autostopp & 50% Standard-Lautstärke
+            const I18N = {{
+                quickSearch: {json.dumps(get_t(cfg, "modal_quick_search"))},
+                identifiedLbl: {json.dumps(get_t(cfg, "modal_identified_lbl"))},
+                sourceLbl: {json.dumps(get_t(cfg, "modal_source_lbl"))},
+                noMatches: {json.dumps(get_t(cfg, "modal_no_matches"))},
+                openExt: {json.dumps(get_t(cfg, "modal_open_yt"))},
+                lengthLbl: {json.dumps(get_t(cfg, "modal_length"))},
+                applyBtn: {json.dumps(get_t(cfg, "modal_apply"))},
+                seekMid: {json.dumps(get_t(cfg, "modal_seek_mid"))},
+                seekTitle: {json.dumps(get_t(cfg, "modal_seek_title"))},
+                searchErr: {json.dumps(get_t(cfg, "modal_search_err"))},
+                analyzing: {json.dumps(get_t(cfg, "loc_analyzing"))},
+                notAvail: {json.dumps(get_t(cfg, "loc_not_avail"))},
+                durLbl: {json.dumps(get_t(cfg, "loc_duration"))},
+                prevLoading: {json.dumps(get_t(cfg, "loc_preview_loading"))},
+                prevReady: {json.dumps(get_t(cfg, "loc_preview_ready"))},
+                prevErr: {json.dumps(get_t(cfg, "loc_preview_err"))},
+                cutRange: {json.dumps(get_t(cfg, "loc_cut_range"))},
+                cutSaving: {json.dumps(get_t(cfg, "loc_extracting"))},
+                cutSaveBtn: {json.dumps(get_t(cfg, "loc_cut_save"))},
+                savedFallback: {json.dumps(get_t(cfg, "loc_saved_fallback"))},
+                editOrigPrompt: {json.dumps(get_t(cfg, "edit_orig_prompt"))},
+                saveErr: {json.dumps(get_t(cfg, "save_error"))},
+                reqFailed: {json.dumps(get_t(cfg, "req_failed"))},
+                dlStarted: {json.dumps(get_t(cfg, "dl_started"))},
+                loadingTheme: {json.dumps(get_t(cfg, "loading_theme"))},
+                noMoreQueue: {json.dumps(get_t(cfg, "no_more_queue"))},
+                moreItems: {json.dumps(get_t(cfg, "more_items"))},
+                scanDoneReload: {json.dumps(get_t(cfg, "scan_done_reload"))},
+                dlDone: {json.dumps(get_t(cfg, "dl_done"))},
+                doneGeneric: {json.dumps(get_t(cfg, "done_generic"))},
+                cancelling: {json.dumps(get_t(cfg, "cancelling"))},
+                statusPresent: {json.dumps(get_t(cfg, "status_present"))},
+                statusMissing: {json.dumps(get_t(cfg, "status_missing"))},
+                errPrefix: {json.dumps(get_t(cfg, "error_prefix"))}
+            }};
+
             document.addEventListener('play', function(e){{
-                e.target.volume = 0.5; // Angenehme Standard-Lautstärke
+                e.target.volume = 0.5;
                 var audios = document.getElementsByTagName('audio');
                 for(var i = 0, len = audios.length; i < len; i++){{
                     if(audios[i] != e.target){{
@@ -3569,8 +3744,13 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
 
             function formatTimeSec(sec) {{
                 if (isNaN(sec) || sec < 0) return '00:00';
-                const m = Math.floor(sec / 60);
-                const s = Math.floor(sec % 60);
+                const total = Math.floor(sec);
+                const h = Math.floor(total / 3600);
+                const m = Math.floor((total % 3600) / 60);
+                const s = total % 60;
+                if (h > 0) {{
+                    return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+                }}
                 return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
             }}
 
@@ -3585,12 +3765,8 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                     if (btn) btn.innerText = '⏳';
                     audio.play().then(() => {{
                         if (btn) btn.innerText = '⏸';
-                    }}).catch(e => {{
-                        console.error('Audio Play Error:', e);
-                        if (btn) {{
-                            btn.innerText = '⚠️';
-                            btn.title = 'Audio-Stream nicht verfügbar. Klicke rechts auf "Auf YouTube öffnen" oder wähle einen anderen Treffer!';
-                        }}
+                    }}).catch(() => {{
+                        if (btn) btn.innerText = '⚠️';
                     }});
                 }} else {{
                     audio.pause();
@@ -3667,61 +3843,125 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 const statusEl = document.getElementById('localExtractStatus');
                 const ctrlEl = document.getElementById('localExtractControls');
                 const presetsEl = document.getElementById('localExtractPresets');
+                const posRow = document.getElementById('localPosRow');
+                const posSlider = document.getElementById('localVideoPosSlider');
                 if (!statusEl || !currentModalItemId) return;
-                statusEl.innerText = 'Analysiere lokale Videodatei (Kapitel & Dauer)...';
+                statusEl.innerText = I18N.analyzing;
                 ctrlEl.style.display = 'none';
                 try {{
                     const resp = await fetch('/api/local-video-info/' + currentModalItemId);
                     const data = await resp.json();
                     if (!data.ok) {{
-                        statusEl.innerHTML = '<span style="color:#ff8585;">' + (data.msg || 'Nicht verfügbar') + '</span>';
+                        statusEl.innerHTML = '<span style="color:#ff8585;">' + (data.msg || I18N.notAvail) + '</span>';
                         return;
                     }}
-                    statusEl.innerHTML = '📄 <strong>' + data.filename + '</strong> <span style="color:#8b929a;">(Dauer: ' + data.duration_str + ')</span>';
+                    localVideoDuration = data.duration || 0;
+                    statusEl.innerHTML = '📄 <strong>' + data.filename + '</strong> <span style="color:#8b929a;">(' + I18N.durLbl + ': ' + data.duration_str + ')</span>';
                     ctrlEl.style.display = 'block';
+                    if (posRow && posSlider && localVideoDuration > 60) {{
+                        posRow.style.display = 'flex';
+                        posSlider.max = Math.max(10, localVideoDuration - 30);
+                        posSlider.value = 0;
+                        updateLocalPosLabel();
+                    }} else if (posRow) {{
+                        posRow.style.display = 'none';
+                    }}
                     const chips = [];
                     (data.chapters || []).forEach(ch => {{
-                        chips.push({{ label: '📌 ' + ch.title + ' (' + ch.start_str + ')', start_str: ch.start_str, duration: ch.duration }});
+                        chips.push({{ label: '📌 ' + ch.title + ' (' + ch.start_str + ')', start: ch.start, duration: ch.duration }});
                     }});
                     (data.presets || []).forEach(pr => {{
-                        chips.push({{ label: '⏱ ' + pr.label, start_str: pr.start_str, duration: pr.duration }});
+                        chips.push({{ label: '⏱ ' + pr.label, start: pr.start, duration: pr.duration }});
                     }});
                     presetsEl.innerHTML = chips.map(c =>
-                        `<button type="button" class="btn-sm secondary" style="font-size:0.74rem; padding:3px 8px;" onclick="selectLocalPreset('${{c.start_str}}', ${{c.duration}})">${{c.label}}</button>`
+                        `<button type="button" class="btn-sm secondary" style="font-size:0.74rem; padding:3px 8px;" onclick="loadLocalSegment(${{c.start}}, ${{c.duration}})">${{c.label}}</button>`
                     ).join('');
-                    if (chips.length > 0) {{
-                        document.getElementById('localStartInput').value = chips[0].start_str;
-                        document.getElementById('localDurInput').value = chips[0].duration;
-                    }}
                 }} catch (e) {{
-                    statusEl.innerHTML = '<span style="color:#ff8585;">Fehler: ' + e + '</span>';
+                    statusEl.innerHTML = '<span style="color:#ff8585;">' + I18N.errPrefix + e + '</span>';
                 }}
             }}
 
-            function selectLocalPreset(startStr, dur) {{
-                document.getElementById('localStartInput').value = startStr;
-                document.getElementById('localDurInput').value = dur;
-                previewLocalAudio();
+            function updateLocalPosLabel() {{
+                const slider = document.getElementById('localVideoPosSlider');
+                const lbl = document.getElementById('localVideoPosTime');
+                if (slider && lbl) {{
+                    lbl.innerText = formatTimeSec(parseInt(slider.value || '0', 10));
+                }}
             }}
 
-            async function previewLocalAudio() {{
-                const startVal = document.getElementById('localStartInput').value.trim() || '00:00';
-                const durRaw = parseInt(document.getElementById('localDurInput').value || '60', 10);
-                const durVal = isNaN(durRaw) ? 60 : Math.max(10, Math.min(270, durRaw));
+            function loadSegmentAtSlider() {{
+                const slider = document.getElementById('localVideoPosSlider');
+                if (!slider) return;
+                const s = parseInt(slider.value || '0', 10);
+                loadLocalSegment(s, 300);
+            }}
+
+            function updateCutSummary() {{
+                const el = document.getElementById('localCutSummary');
+                if (!el) return;
+                const dur = Math.max(10, Math.min(270, Math.round(localCutEnd - localCutStart)));
+                el.innerText = I18N.cutRange + ' ' + formatTimeSec(localWindowStart + localCutStart) + ' → ' + formatTimeSec(localWindowStart + localCutEnd) + ' (' + dur + 's)';
+            }}
+
+            function markCutPoint(which) {{
+                const audio = document.getElementById('localExtractAudio');
+                if (!audio) return;
+                const cur = audio.currentTime || 0;
+                const total = (audio.duration && !isNaN(audio.duration)) ? audio.duration : localWindowDur;
+                if (which === 'start') {{
+                    localCutStart = Math.max(0, cur);
+                    if (localCutEnd <= localCutStart + 10) {{
+                        localCutEnd = Math.min(total, localCutStart + 90);
+                    }}
+                }} else {{
+                    localCutEnd = Math.max(localCutStart + 10, cur);
+                    if (localCutEnd - localCutStart > 270) {{
+                        localCutStart = localCutEnd - 270;
+                    }}
+                }}
+                updateCutSummary();
+            }}
+
+            function testLocalSelection() {{
+                const audio = document.getElementById('localExtractAudio');
+                if (!audio || !audio.src) return;
+                localPlayStopAt = localCutEnd;
+                audio.currentTime = localCutStart;
+                audio.volume = 0.5;
+                audio.play().catch(() => {{}});
+            }}
+
+            function onLocalTimeUpdate() {{
+                const audio = document.getElementById('localExtractAudio');
+                if (audio && localPlayStopAt !== null && audio.currentTime >= localPlayStopAt) {{
+                    audio.pause();
+                    localPlayStopAt = null;
+                }}
+            }}
+
+            async function loadLocalSegment(startSec, winDur) {{
                 const wrap = document.getElementById('localAudioWrap');
                 const audio = document.getElementById('localExtractAudio');
-                const btn = document.getElementById('btnPreviewLocalExtract');
                 const stEl = document.getElementById('localPreviewStatus');
                 if (!wrap || !audio) return;
 
-                if (btn) {{ btn.disabled = true; btn.innerText = '⏳ Lädt...'; }}
+                localWindowStart = Math.max(0, parseInt(startSec || 0, 10));
+                localWindowDur = Math.max(30, Math.min(480, parseInt(winDur || 240, 10)));
+                localPlayStopAt = null;
+
+                const slider = document.getElementById('localVideoPosSlider');
+                if (slider && localVideoDuration > 0) {{
+                    slider.value = Math.min(parseInt(slider.max, 10), localWindowStart);
+                    updateLocalPosLabel();
+                }}
+
                 if (stEl) {{
                     stEl.style.display = 'block';
                     stEl.style.color = '#7db2ff';
-                    stEl.innerText = '⏳ Extrahiere Vorschau ab ' + startVal + ' (' + durVal + 's)...';
+                    stEl.innerText = '⏳ ' + I18N.prevLoading + ' (' + formatTimeSec(localWindowStart) + ')...';
                 }}
                 audio.pause();
-                const previewUrl = '/api/local-audio-preview/' + currentModalItemId + '?start=' + encodeURIComponent(startVal) + '&duration=' + durVal + '&t=' + Date.now();
+                const previewUrl = '/api/local-audio-preview/' + currentModalItemId + '?start=' + localWindowStart + '&duration=' + localWindowDur + '&t=' + Date.now();
                 try {{
                     const resp = await fetch(previewUrl);
                     if (!resp.ok) {{
@@ -3746,47 +3986,51 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                     wrap.style.display = 'block';
                     audio.src = objUrl;
                     audio.load();
-                    audio.volume = 0.5;
+                    audio.onloadedmetadata = () => {{
+                        const d = audio.duration || localWindowDur;
+                        localCutStart = 0;
+                        localCutEnd = Math.min(d, 90);
+                        updateCutSummary();
+                    }};
                     if (stEl) {{
                         stEl.style.display = 'block';
                         stEl.style.color = '#5ce69a';
-                        stEl.innerText = '▶ Vorschau ab ' + startVal + ' (' + durVal + 's)';
+                        stEl.innerText = '▶ ' + I18N.prevReady + ' (' + formatTimeSec(localWindowStart) + ')';
                     }}
-                    audio.play().catch(e => console.error('Local Preview Error:', e));
+                    audio.volume = 0.5;
+                    audio.play().catch(() => {{}});
                 }} catch (e) {{
                     if (stEl) {{
                         stEl.style.display = 'block';
                         stEl.style.color = '#ff8585';
-                        stEl.innerText = '⚠️ Vorschau fehlgeschlagen: ' + e;
+                        stEl.innerText = '⚠️ ' + I18N.prevErr + e;
                     }}
-                }} finally {{
-                    if (btn) {{ btn.disabled = false; btn.innerText = '▶ Vorhören'; }}
                 }}
             }}
 
             async function saveLocalAudio() {{
                 const btn = document.getElementById('btnSaveLocalExtract');
-                const startVal = document.getElementById('localStartInput').value.trim() || '00:00';
-                const durVal = parseInt(document.getElementById('localDurInput').value || '60', 10);
-                if (btn) {{ btn.disabled = true; btn.innerText = '⏳ Extrahiere...'; }}
+                const absStart = Math.max(0, localWindowStart + Math.floor(localCutStart));
+                const durVal = Math.max(10, Math.min(270, Math.round(localCutEnd - localCutStart)));
+                if (btn) {{ btn.disabled = true; btn.innerText = '⏳ ' + I18N.cutSaving; }}
                 try {{
                     const resp = await fetch('/api/extract-local-theme/' + currentModalItemId, {{
                         method: 'POST',
                         headers: {{ 'Content-Type': 'application/json' }},
-                        body: JSON.stringify({{ start_sec: startVal, duration_sec: durVal }})
+                        body: JSON.stringify({{ start_sec: absStart, duration_sec: durVal }})
                     }});
                     const data = await resp.json();
                     if (data.ok) {{
                         const itemId = currentModalItemId;
                         closeModal('themeModal');
-                        markItemCompleted(itemId, data.video_title || 'Lokal extrahiert', true);
+                        markItemCompleted(itemId, data.video_title || I18N.savedFallback, true);
                     }} else {{
-                        alert('Fehler: ' + (data.msg || 'Unbekannt'));
+                        alert(I18N.errPrefix + (data.msg || I18N.notAvail));
                     }}
                 }} catch (e) {{
-                    alert('Fehler beim Speichern: ' + e);
+                    alert(I18N.saveErr + ': ' + e);
                 }} finally {{
-                    if (btn) {{ btn.disabled = false; btn.innerText = '✓ Als theme.mp3 speichern'; }}
+                    if (btn) {{ btn.disabled = false; btn.innerText = I18N.cutSaveBtn; }}
                 }}
             }}
 
@@ -3812,9 +4056,9 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 currentModalItemId = itemId;
                 const modal = document.getElementById('themeModal');
                 const row = document.getElementById('row_' + itemId);
-                const titleStr = row ? row.querySelector('strong').innerText.trim() : 'Titel';
-                const origEl = document.getElementById('orig_disp_' + itemId);
-                const origStr = origEl ? origEl.innerText.replace(/^\\[|\\]$/g, '').trim() : '';
+                const titleStr = row ? row.querySelector('strong').innerText.trim() : '';
+                const origEl = document.getElementById('orig_wrap_' + itemId);
+                const origStr = origEl ? (origEl.getAttribute('data-orig') || '').trim() : '';
 
                 document.getElementById('themeModalTitle').innerText = titleStr;
                 document.getElementById('themeSearchInput').value = origStr || titleStr;
@@ -3832,6 +4076,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 if (locPrevSt) {{ locPrevSt.style.display = 'none'; locPrevSt.innerText = ''; }}
                 const locAudio = document.getElementById('localExtractAudio');
                 if (locAudio) {{ locAudio.pause(); locAudio.removeAttribute('src'); }}
+                localPlayStopAt = null;
                 modal.style.display = 'flex';
 
                 await fetchCandidates(true);
@@ -3865,7 +4110,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                         if (data.soundtrack_info && data.soundtrack_info.composer) chipList.push(data.soundtrack_info.composer + ' ' + (data.original_title || data.title || ''));
                         if (chipList.length > 0) {{
                             chipsBox.style.display = 'flex';
-                            chipsBox.innerHTML = '<span style="font-size:0.75rem; color:#8b929a; align-self:center;">Schnellsuche:</span>' + chipList.map(ch =>
+                            chipsBox.innerHTML = '<span style="font-size:0.75rem; color:#8b929a; align-self:center;">' + I18N.quickSearch + '</span>' + chipList.map(ch =>
                                 `<button type="button" class="btn-sm secondary" style="font-size:0.74rem; padding:3px 8px;" onclick="quickSearchChip(${{JSON.stringify(ch).replace(/"/g, '&quot;')}})">🔍 ${{ch}}</button>`
                             ).join('');
                         }} else {{
@@ -3876,11 +4121,11 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                     const banner = document.getElementById('themeMetadataBanner');
                     if (data.soundtrack_info && data.soundtrack_info.display) {{
                         banner.style.display = 'block';
-                        banner.innerHTML = '🎯 <strong>Erkannter Soundtrack:</strong> ' + data.soundtrack_info.display + ' <span style="color:#8b929a;">(Quelle: ' + data.soundtrack_info.source + ')</span>';
+                        banner.innerHTML = '<strong>' + I18N.identifiedLbl + '</strong> ' + data.soundtrack_info.display + ' <span style="color:#8b929a;">(' + I18N.sourceLbl + ': ' + data.soundtrack_info.source + ')</span>';
                     }}
 
                     if (!data.ok || !data.candidates || data.candidates.length === 0) {{
-                        list.innerHTML = '<div style="text-align:center; padding:20px; color:var(--text-muted);">{get_t(cfg, "modal_no_matches")}</div>';
+                        list.innerHTML = '<div style="text-align:center; padding:20px; color:var(--text-muted);">' + I18N.noMatches + '</div>';
                         return;
                     }}
 
@@ -3902,18 +4147,18 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                                         <span style="display:inline-block; font-size:0.68rem; background:${{srcBg}}; color:#fff; padding:1px 6px; border-radius:4px; margin-right:6px; vertical-align:middle;">${{srcName}}</span>${{c.title}}
                                     </div>
                                     <div style="font-size:0.75rem; color:#8b929a; margin-top:2px;">
-                                        ${{c.uploader ? (c.uploader + ' • ') : ''}}{get_t(cfg, "modal_length")}${{c.duration_str}}
-                                        • <a href="${{c.url}}" target="_blank" rel="noopener" style="color:#7db2ff; text-decoration:none;">Öffnen ↗</a>
+                                        ${{c.uploader ? (c.uploader + ' • ') : ''}}${{I18N.lengthLbl}}${{c.duration_str}}
+                                        • <a href="${{c.url}}" target="_blank" rel="noopener" style="color:#7db2ff; text-decoration:none;">${{I18N.openExt}}</a>
                                     </div>
                                 </div>
-                                <button type="button" class="btn-sm success" id="btn_apply_${{key}}" style="padding:6px 14px; font-weight:600;" onclick="applyCandidateById('${{key}}')">{get_t(cfg, "modal_apply")}</button>
+                                <button type="button" class="btn-sm success" id="btn_apply_${{key}}" style="padding:6px 14px; font-weight:600;" onclick="applyCandidateById('${{key}}')">${{I18N.applyBtn}}</button>
                             </div>
                             
                             <div style="display:flex; align-items:center; gap:8px; background:#181b20; padding:6px 10px; border-radius:6px; border:1px solid #2d323b;">
                                 <audio id="audio_${{key}}" preload="none" src="/api/candidate-stream?v=${{encodeURIComponent(c.url || c.id)}}" ontimeupdate="updateSeek('${{key}}')" onloadedmetadata="initSeek('${{key}}')"></audio>
                                 
                                 <button type="button" class="btn-sm" id="btn_play_${{key}}" onclick="togglePlay('${{key}}')" style="background:#2b7de9; min-width:32px; padding:4px 8px;" title="Play / Pause">▶</button>
-                                <button type="button" class="btn-sm secondary" onclick="seekMid('${{key}}')" style="font-size:0.75rem; padding:4px 8px; white-space:nowrap;" title="{get_t(cfg, 'modal_seek_title')}">{get_t(cfg, "modal_seek_mid")}</button>
+                                <button type="button" class="btn-sm secondary" onclick="seekMid('${{key}}')" style="font-size:0.75rem; padding:4px 8px; white-space:nowrap;" title="${{I18N.seekTitle}}">${{I18N.seekMid}}</button>
                                 
                                 <input type="range" id="seek_${{key}}" min="0" max="100" value="0" style="flex:1; cursor:pointer; accent-color:#2b7de9;" oninput="onSeekInput('${{key}}')">
                                 
@@ -3925,11 +4170,11 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 }} catch (e) {{
                     loading.style.display = 'none';
                     list.style.display = 'block';
-                    list.innerHTML = '<div style="color:#ff8585; padding:15px;">{get_t(cfg, "modal_search_err")}' + e + '</div>';
+                    list.innerHTML = '<div style="color:#ff8585; padding:15px;">' + I18N.searchErr + e + '</div>';
                 }}
             }}
 
-                        let wasRunning = false;
+            let wasRunning = false;
             let activeActionType = "";
             let reloadTriggered = false;
             window.activeDownloadItemId = null;
@@ -3942,10 +4187,10 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 if (staticEl) {{
                     staticEl.style.display = 'block';
                     if (isOk) {{
-                        staticEl.innerHTML = '<span class="badge ok">✓ Vorhanden</span>' + 
+                        staticEl.innerHTML = '<span class="badge ok">' + I18N.statusPresent + '</span>' + 
                             (videoTitle ? ('<div style="font-size:0.75rem; color:#5ce69a; margin-top:3px;">🎵 ' + videoTitle + '</div>') : '');
                     }} else {{
-                        staticEl.innerHTML = '<span class="badge miss">✕ Fehlt</span>' + 
+                        staticEl.innerHTML = '<span class="badge miss">' + I18N.statusMissing + '</span>' + 
                             (videoTitle ? ('<div style="font-size:0.75rem; color:#ff8585; margin-top:3px;">⚠️ ' + videoTitle + '</div>') : '');
                     }}
                 }}
@@ -3963,7 +4208,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 if (!wrap) return;
                 const currentOrig = wrap.getAttribute('data-orig') || '';
                 const localTitle = wrap.getAttribute('data-title') || '';
-                const nextVal = prompt('Originaltitel eingeben (leer lassen zum Zurücksetzen):', currentOrig);
+                const nextVal = prompt(I18N.editOrigPrompt, currentOrig);
                 if (nextVal === null) return;
                 const cleaned = nextVal.trim();
                 try {{
@@ -3982,10 +4227,10 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                             wrap.innerHTML = '';
                         }}
                     }} else {{
-                        alert(data.msg || 'Fehler beim Speichern');
+                        alert(data.msg || I18N.saveErr);
                     }}
                 }} catch (e) {{
-                    alert('Request failed: ' + e);
+                    alert(I18N.reqFailed + e);
                 }}
             }}
 
@@ -4006,7 +4251,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 const barTxt = document.getElementById('prog_bar_txt_' + itemId);
                 if (staticEl) staticEl.style.display = 'none';
                 if (barBox) barBox.style.display = 'block';
-                if (barTxt) barTxt.innerText = 'Download gestartet...';
+                if (barTxt) barTxt.innerText = I18N.dlStarted;
 
                 const fd = new FormData();
                 fd.append('custom_input', c.url || ('https://www.youtube.com/watch?v=' + candidateId));
@@ -4021,7 +4266,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                     if (card) card.style.display = 'block';
                     pollProgress();
                 }} catch (e) {{
-                    if (barTxt) barTxt.innerText = 'Fehler: ' + e;
+                    if (barTxt) barTxt.innerText = I18N.errPrefix + e;
                 }}
             }}
 
@@ -4036,7 +4281,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                 const barTxt = document.getElementById('prog_bar_txt_' + itemId);
                 if (staticEl) staticEl.style.display = 'none';
                 if (barBox) barBox.style.display = 'block';
-                if (barTxt) barTxt.innerText = 'Download gestartet...';
+                if (barTxt) barTxt.innerText = I18N.dlStarted;
 
                 const fd = new FormData();
                 fd.append('custom_input', val);
@@ -4050,14 +4295,14 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                     if (card) card.style.display = 'block';
                     pollProgress();
                 }} catch (e) {{
-                    if (barTxt) barTxt.innerText = 'Fehler: ' + e;
+                    if (barTxt) barTxt.innerText = I18N.errPrefix + e;
                 }}
             }}
 
             async function cancelRunningAction() {{
                 try {{
                     await fetch('/api/cancel', {{ method: 'POST' }});
-                    document.getElementById('progStep').innerText = 'Abbruch angefordert...';
+                    document.getElementById('progStep').innerText = I18N.cancelling;
                 }} catch (e) {{}}
             }}
 
@@ -4096,16 +4341,16 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                                 const itemInfo = (data.item_status && data.item_status[data.current_item_id]) || {{}};
                                 const pct = itemInfo.percent || 50;
                                 barFill.style.width = pct + '%';
-                                barTxt.innerText = itemInfo.step || 'Lädt Theme...';
+                                barTxt.innerText = itemInfo.step || I18N.loadingTheme;
                             }}
                         }}
 
                         if (data.action_type === 'download') {{
                             if (qBox) qBox.style.display = 'block';
                             if (data.queue && data.queue.length > 0) {{
-                                document.getElementById('queueList').innerText = data.queue.slice(0, 6).join(' • ') + (data.queue.length > 6 ? ' ... (+' + (data.queue.length - 6) + ' weitere)' : '');
+                                document.getElementById('queueList').innerText = data.queue.slice(0, 6).join(' • ') + (data.queue.length > 6 ? ' ... (+' + (data.queue.length - 6) + ' ' + I18N.moreItems + ')' : '');
                             }} else {{
-                                document.getElementById('queueList').innerText = '{get_t(cfg, "no_more_queue")}';
+                                document.getElementById('queueList').innerText = I18N.noMoreQueue;
                             }}
 
                             if (data.recent_finished && data.recent_finished.length > 0) {{
@@ -4125,14 +4370,14 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                             activeActionType = "";
 
                             if (card) card.style.display = 'block';
-                            document.getElementById('progStep').innerText = '✓ ' + (data.current_step || 'Abgeschlossen');
+                            document.getElementById('progStep').innerText = '✓ ' + (data.current_step || I18N.doneGeneric);
                             document.getElementById('progFill').style.width = '100%';
                             document.getElementById('progDown').innerText = data.new_downloaded;
                             document.getElementById('progFail').innerText = data.failed;
 
                             if (finishedAction === 'scan' && !reloadTriggered) {{
                                 reloadTriggered = true;
-                                document.getElementById('progItem').innerText = 'Scan beendet – aktualisiere Tabelle...';
+                                document.getElementById('progItem').innerText = I18N.scanDoneReload;
                                 setTimeout(() => {{
                                     window.location.href = window.location.href;
                                 }}, 1200);
@@ -4140,7 +4385,7 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
                             }}
 
                             if (finishedAction === 'download') {{
-                                document.getElementById('progItem').innerText = 'Download beendet.';
+                                document.getElementById('progItem').innerText = I18N.dlDone;
                                 const targetId = window.activeDownloadItemId || data.last_completed_id || data.current_item_id;
                                 if (targetId) {{
                                     const vTitle = data.last_completed_title || data.current_item_title || "";
@@ -4167,2150 +4412,3 @@ def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings:
     </html>
     """
 
-@app.post("/settings")
-def update_settings(
-    jellyfin_url: str = Form(""),
-    jellyfin_api_key: str = Form(""),
-    plex_url: str = Form(""),
-    plex_token: str = Form(""),
-    custom_bg_url: str = Form(""),
-    min_duration_sec: int = Form(25),
-    max_duration_sec: int = Form(270),
-    audio_fade: Optional[str] = Form(None),
-    ui_language: str = Form("de"),
-    scan_interval_hours: int = Form(12)
-):
-    cfg = load_config()
-    cfg["jellyfin_url"] = clean_url_input(jellyfin_url)
-    cfg["jellyfin_api_key"] = jellyfin_api_key.strip()
-    cfg["plex_url"] = clean_url_input(plex_url)
-    cfg["plex_token"] = plex_token.strip()
-    if custom_bg_url.strip():
-        cfg["custom_bg_url"] = custom_bg_url.strip()
-    cfg["min_duration_sec"] = min_duration_sec
-    cfg["max_duration_sec"] = max_duration_sec
-    cfg["audio_fade"] = bool(audio_fade)
-    cfg["ui_language"] = ui_language.strip() or "de"
-    cfg["scan_interval_hours"] = scan_interval_hours
-
-    save_config(cfg)
-    threading.Thread(target=run_scan, kwargs={"scope": "all"}, daemon=True).start()
-    return RedirectResponse("/?settings=saved", status_code=303)
-
-@app.get("/", response_class=HTMLResponse)
-def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings: str = ""):
-    cfg = load_config()
-    bg_url = cfg.get("custom_bg_url") or "https://images.unsplash.com/photo-1536440136628-849c177e76a1?q=80&w=2025&auto=format&fit=crop"
-    state = load_state()
-    all_items = list(state["items"].values())
-
-    clean_tab = normalize_tab(tab)
-
-    total_filme = sum(1 for i in all_items if i.get("type") == "Film")
-    filme_ok = sum(1 for i in all_items if i.get("type") == "Film" and i.get("has_theme"))
-    filme_miss = total_filme - filme_ok
-
-    total_serien = sum(1 for i in all_items if i.get("type") == "Serie")
-    serien_ok = sum(1 for i in all_items if i.get("type") == "Serie" and i.get("has_theme"))
-    serien_miss = total_serien - serien_ok
-
-    total_cols = sum(1 for i in all_items if i.get("type") == "Collection")
-    cols_ok = sum(1 for i in all_items if i.get("type") == "Collection" and i.get("has_theme"))
-    cols_miss = total_cols - cols_ok
-
-    scanned_folders = state.get("folders", [])
-
-    type_map = {"movies": "Film", "shows": "Serie", "collections": "Collection", "filme": "Film", "serien": "Serie"}
-    current_scope = type_map.get(clean_tab, "Film")
-
-    tab_items = [i for i in all_items if i.get("type") == current_scope]
-    tab_total = len(tab_items)
-    tab_ok = sum(1 for i in tab_items if i.get("has_theme"))
-    tab_miss = tab_total - tab_ok
-
-    items = tab_items
-    if q:
-        items = [
-            i for i in items
-            if q.lower() in i.get("title", "").lower() or q.lower() in (i.get("original_title") or "").lower() or q.lower() in (st_cache.get(i.get("id", ""), {}).get("resolved_orig_title") or "").lower()
-        ]
-    if filter_status == "missing":
-        items = [i for i in items if not i.get("has_theme")]
-    elif filter_status == "ok":
-        items = [i for i in items if i.get("has_theme")]
-
-    items.sort(key=lambda x: (x.get("has_theme", False), x.get("title", "").lower()))
-    st_cache = state.get("soundtrack_cache", {})
-
-    del_confirm_msg = get_t(cfg, "btn_delete_confirm")
-    rows = ""
-    for it in items:
-        iid = it["id"]
-        has_theme = bool(it.get("has_theme"))
-        st_hint = ""
-        c_info = st_cache.get(iid)
-        if c_info and c_info.get("display"):
-            st_hint = f"<div style='font-size:0.75rem; color:#7db2ff; margin-top:2px;'>🎯 {c_info['display']} <span style='color:#8b929a;'>({c_info.get('source')})</span></div>"
-        orig_val = (it.get("original_title") or (c_info.get("resolved_orig_title") if c_info else "") or "").strip()
-        orig_hint = (
-            f" <small style='color:#9aa4b2; font-weight:normal;'>[{orig_val}]</small>"
-            if orig_val and orig_val.lower() != it["title"].lower()
-            else ""
-        )
-
-        badge = (
-            f'<span class="badge ok">{get_t(cfg, "status_present")}</span>'
-            if has_theme
-            else f'<span class="badge miss">{get_t(cfg, "status_missing")}</span>'
-        )
-        player = (
-            f'<audio controls preload="none" src="/audio/{iid}?t={int(time.time())}"></audio>'
-            if has_theme
-            else "-"
-        )
-
-        if has_theme:
-            v_title = it.get("video_title") or it.get("status") or "theme.mp3"
-            if v_title in ("Vorhanden", "Present", "Heruntergeladen", "Downloaded", "Manueller Link"):
-                v_title = "theme.mp3"
-            sub_info = f"<div style='font-size:0.75rem; color:#5ce69a; margin-top:3px;'>🎵 {v_title}</div>"
-        else:
-            err_msg = it.get("status") or ""
-            if err_msg and err_msg not in ("Fehlt", "Missing", "Vorhanden", "Present"):
-                sub_info = f"<div style='font-size:0.75rem; color:#ff8585; margin-top:3px;'>⚠️ {err_msg}</div>"
-            else:
-                sub_info = ""
-
-        rows += f"""
-        <tr id="row_{iid}">
-            <td style="width: 50px; padding: 6px;">
-                <img src="/poster/{iid}" style="width: 44px; height: 64px; object-fit: cover; border-radius: 4px; display: block;" loading="lazy" alt="Cover">
-            </td>
-            <td>
-                <strong>{it['title']}</strong><span id="orig_wrap_{iid}" data-orig="{html.escape(orig_val, quote=True)}" data-title="{html.escape(it['title'], quote=True)}">{orig_hint}</span><button type="button" onclick="editOrigTitle('{iid}')" title="Originaltitel bearbeiten / Edit original title" style="background:none; border:none; color:#7d8590; cursor:pointer; padding:0 3px; font-size:0.76rem; vertical-align:middle;">✏️</button> <small>({it.get('year') or '-'})</small><br>
-                <span class="meta">{it.get('source', 'Jellyfin')} • <code>{it.get('dir') or it.get('path', '')}</code></span>
-                {st_hint}
-            </td>
-            <td style="min-width: 160px;">
-                <div id="status_box_{iid}">
-                    <div id="status_static_{iid}">
-                        {badge}
-                        {sub_info}
-                    </div>
-                    <div id="prog_bar_box_{iid}" style="display:none; margin-top:2px;">
-                        <span class="badge" style="background:#2563eb; color:#fff; font-size:0.7rem;">⏳ LÄDT THEME...</span>
-                        <div class="mini-bar">
-                            <div id="prog_bar_fill_{iid}" class="mini-bar-fill" style="width:0%;"></div>
-                        </div>
-                        <div id="prog_bar_txt_{iid}" style="color:#7db2ff; font-size:0.72rem; margin-top:3px;">Processing...</div>
-                    </div>
-                </div>
-            </td>
-            <td>{player}</td>
-            <td style="white-space: nowrap;">
-                <div style="display:inline-flex; gap:4px; align-items:center;">
-                    <button type="button" class="btn-sm" style="background:#5c3b99;" onclick="openThemeModal('{iid}')" title="{get_t(cfg, 'btn_select_title')}">{get_t(cfg, "btn_select")}</button>
-                    <form onsubmit="event.preventDefault(); submitInlineDownload('{iid}', this);" class="inline-form">
-                        <input type="text" name="custom_input" placeholder="{get_t(cfg, 'btn_dl_placeholder')}" style="width:115px; font-size:0.8rem; padding:4px 6px;">
-                        <button type="submit" class="btn-sm" title="{get_t(cfg, 'btn_dl_title')}">▶️</button>
-                    </form>
-                    <form method="post" action="/scan-single/{iid}" style="display:inline;" onsubmit="this.querySelector('button').innerText='⏳';">
-                        <input type="hidden" name="tab" value="{clean_tab}">
-                        <input type="hidden" name="filter_status" value="{filter_status}">
-                        <input type="hidden" name="q" value="{q}">
-                        <button type="submit" class="btn-sm secondary" title="{get_t(cfg, 'btn_recheck_title')}">🔄</button>
-                    </form>
-                    <form method="post" action="/delete/{iid}" style="display:inline;" onsubmit="return confirm('{del_confirm_msg}');">
-                        <input type="hidden" name="tab" value="{clean_tab}">
-                        <input type="hidden" name="filter_status" value="{filter_status}">
-                        <input type="hidden" name="q" value="{q}">
-                        <button type="submit" class="btn-sm danger" title="{get_t(cfg, 'btn_delete_title')}">✕</button>
-                    </form>
-                </div>
-            </td>
-        </tr>
-        """
-
-    saved_banner = f'<div class="banner">{get_t(cfg, "settings_saved_banner")}</div>' if settings == "saved" else ""
-    folder_list_html = "".join(f"<li style='margin-bottom:6px;'><code>{f}</code></li>" for f in scanned_folders) or "<li>{lib_empty_placeholder}</li>"
-
-    scope_label = "Movies" if current_scope == "Film" else ("TV Shows" if current_scope == "Serie" else "Collections")
-
-    return f"""
-    <!doctype html>
-    <html lang="de">
-    <head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>Theme Fetcher</title>
-        <style>
-            :root {{
-                --bg: #05070a;
-                --card-bg: rgba(10, 14, 22, 0.35);
-                --card-hover: rgba(20, 28, 42, 0.55);
-                --border: rgba(255, 255, 255, 0.12);
-                --text: #ffffff;
-                --text-muted: #b4bfce;
-                --primary: #3b82f6;
-                --primary-hover: #2563eb;
-                --danger: #ef4444;
-                --danger-hover: #dc2626;
-                --success: #10b981;
-                --success-bg: rgba(16, 185, 129, 0.28);
-                --success-text: #34d399;
-                --miss-bg: rgba(239, 68, 68, 0.28);
-                --miss-text: #fca5a5;
-            }}
-            * {{ box-sizing: border-box; }}
-            body {{
-                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-                background:
-                    linear-gradient(180deg, rgba(5, 7, 10, 0.25) 0%, rgba(5, 7, 10, 0.45) 50%, rgba(5, 7, 10, 0.70) 100%),
-                    url('{bg_url}') center center / cover no-repeat fixed;
-                background-color: var(--bg);
-                color: var(--text);
-                margin: 0;
-                padding: 24px;
-                min-height: 100vh;
-                text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
-            }}
-            .header {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 14px; }}
-            h1 {{ margin: 0; font-size: 1.6rem; letter-spacing: -0.5px; display: flex; align-items: center; gap: 8px; }}
-            .stats {{ color: var(--text-muted); font-size: 0.95rem; margin-top: 4px; }}
-            button, .btn {{ background: var(--primary); color: white; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-weight: 500; font-size: 0.9rem; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }}
-            button:hover, .btn:hover {{ background: var(--primary-hover); }}
-            button.secondary, .btn.secondary {{ background: #2a2e36; color: var(--text); }}
-            button.secondary:hover, .btn.secondary:hover {{ background: #353b45; }}
-            button.success, .btn.success {{ background: var(--success); }}
-            button.success:hover, .btn.success:hover {{ background: #218838; }}
-            button.danger, .btn.danger {{ background: var(--danger); }}
-            button.danger:hover, .btn.danger:hover {{ background: #a82e2e; }}
-            .btn-sm {{ padding: 4px 8px; font-size: 0.8rem; border-radius: 4px; }}
-            input[type="text"], input[type="number"], select {{ background: #1e2126; border: 1px solid #343840; color: #fff; padding: 7px 10px; border-radius: 6px; font-size: 0.85rem; }}
-            input[type="text"]:focus, select:focus {{ outline: none; border-color: var(--primary); }}
-            table {{ width: 100%; border-collapse: collapse; background: var(--card-bg); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-top: 14px; box-shadow: 0 12px 40px rgba(0,0,0,0.6); }}
-            th, td {{ padding: 10px 14px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }}
-            th {{ background: rgba(10, 14, 20, 0.45); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); font-size: 0.8rem; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.5px; }}
-            tr:hover td {{ background: var(--card-hover); }}
-            .meta {{ font-size: 0.75rem; color: #8b929a; }}
-            .badge {{ padding: 3px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; display:inline-block; }}
-            .badge.ok {{ background: var(--success-bg); color: var(--success-text); }}
-            .badge.miss {{ background: var(--miss-bg); color: var(--miss-text); }}
-            .inline-form {{ display: inline-flex; gap: 4px; }}
-            audio {{ height: 32px; width: 190px; }}
-            .banner {{ background: #1d4d32; color: #5ce69a; padding: 10px 16px; border-radius: 6px; margin-bottom: 16px; font-weight: 500; }}
-            
-            /* HIGH-END PROGRESS & DOWNLOAD BAR */
-            @keyframes shimmer {{
-                0% {{ background-position: -200% 0; }}
-                100% {{ background-position: 200% 0; }}
-            }}
-            @keyframes pulseBorder {{
-                0%, 100% {{ border-color: rgba(59, 130, 246, 0.4); box-shadow: 0 8px 30px rgba(59, 130, 246, 0.25); }}
-                50% {{ border-color: rgba(16, 185, 129, 0.6); box-shadow: 0 8px 30px rgba(16, 185, 129, 0.35); }}
-            }}
-            .progress-card {{
-                background: rgba(12, 16, 24, 0.85);
-                backdrop-filter: blur(20px);
-                -webkit-backdrop-filter: blur(20px);
-                border: 1px solid rgba(59, 130, 246, 0.4);
-                border-radius: 12px;
-                padding: 18px 22px;
-                margin-bottom: 20px;
-                box-shadow: 0 12px 36px rgba(0,0,0,0.6);
-                animation: pulseBorder 4s infinite ease-in-out;
-            }}
-            .progress-bar-bg {{
-                background: #141820;
-                height: 14px;
-                border-radius: 7px;
-                overflow: hidden;
-                margin: 12px 0 10px 0;
-                border: 1px solid rgba(255, 255, 255, 0.08);
-                box-shadow: inset 0 2px 4px rgba(0,0,0,0.5);
-            }}
-            .progress-bar-fill {{
-                background: linear-gradient(90deg, #3b82f6 0%, #06b6d4 50%, #10b981 100%);
-                background-size: 200% 100%;
-                animation: shimmer 2.5s infinite linear;
-                height: 100%;
-                width: 0%;
-                transition: width 0.4s ease;
-                border-radius: 7px;
-                box-shadow: 0 0 14px rgba(16, 185, 129, 0.5);
-            }}
-            .queue-box {{
-                background: rgba(10, 14, 20, 0.6);
-                border: 1px solid rgba(255, 255, 255, 0.08);
-                border-radius: 8px;
-                padding: 12px;
-                margin-top: 14px;
-                font-size: 0.85rem;
-            }}
-            .mini-bar {{
-                background: #141820;
-                height: 6px;
-                border-radius: 3px;
-                overflow: hidden;
-                margin-top: 6px;
-                width: 135px;
-                border: 1px solid rgba(255, 255, 255, 0.12);
-            }}
-            .mini-bar-fill {{
-                background: linear-gradient(90deg, #3b82f6, #10b981);
-                height: 100%;
-                width: 0%;
-                transition: width 0.3s;
-            }}
-            
-            /* TABS */
-            .tab-nav {{ display: flex; gap: 8px; margin-bottom: 14px; border-bottom: 1px solid var(--border); padding-bottom: 8px; flex-wrap: wrap; }}
-            .tab-btn {{ background: transparent; color: var(--text-muted); border: 1px solid transparent; padding: 8px 16px; border-radius: 6px; font-size: 0.95rem; cursor: pointer; text-decoration: none; font-weight: 600; }}
-            .tab-btn:hover {{ background: #20242b; color: #fff; }}
-            .tab-btn.active {{ background: #2b7de9; color: #fff; }}
-            
-            /* FILTER PILLS */
-            .pill-filter {{ display: flex; gap: 8px; align-items: center; flex-wrap:wrap; }}
-            .pill {{ background: #20242b; color: var(--text-muted); border: 1px solid #2d323b; padding: 5px 12px; border-radius: 20px; font-size: 0.85rem; text-decoration: none; font-weight: 500; cursor: pointer; }}
-            .pill:hover {{ color: #fff; border-color: #3f4552; }}
-            .pill.active {{ background: #2b7de9; color: #fff; border-color: #2b7de9; }}
-            .pill.miss.active {{ background: #c93b3b; color: #fff; border-color: #c93b3b; }}
-            .pill.ok.active {{ background: #28a745; color: #fff; border-color: #28a745; }}
-
-            /* MODAL DIALOG */
-            .modal-backdrop {{ position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.75); display: none; align-items: center; justify-content: center; z-index: 1000; }}
-            .modal {{ background: rgba(18, 22, 29, 0.94); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 12px; width: 92%; max-width: 680px; padding: 24px; box-shadow: 0 16px 40px rgba(0,0,0,0.6); max-height: 90vh; overflow-y: auto; }}
-            .modal h2 {{ margin-top: 0; font-size: 1.2rem; border-bottom: 1px solid var(--border); padding-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }}
-            .modal-close {{ background: transparent; color: var(--text-muted); border: none; font-size: 1.4rem; cursor: pointer; padding: 0 4px; }}
-            .modal-close:hover {{ color: #fff; }}
-            .candidate-row {{ background: #121417; border: 1px solid #282d37; border-radius: 6px; padding: 10px 12px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }}
-        </style>
-    </head>
-    <body>
-        <div class="header">
-            <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v51</span></h1>
-                <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
-            </div>
-            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                <div style="display:inline-flex; border:1px solid #343840; border-radius:6px; overflow:hidden; margin-right:4px;"><a href="/set-language?lang=en&tab={clean_tab}&filter_status={filter_status}&q={q}" style="padding:6px 10px; font-size:0.8rem; text-decoration:none; font-weight:600; background:{'#2b7de9' if cfg.get('ui_language','en')=='en' else '#1e2126'}; color:#fff;">🇬🇧 EN</a><a href="/set-language?lang=de&tab={clean_tab}&filter_status={filter_status}&q={q}" style="padding:6px 10px; font-size:0.8rem; text-decoration:none; font-weight:600; background:{'#2b7de9' if cfg.get('ui_language','en')=='de' else '#1e2126'}; color:#fff;">🇩🇪 DE</a></div><a href="/settings" class="btn secondary">⚙️ {get_t(cfg, "settings")}</a>
-
-                <form method="post" action="/scan" style="display:inline;">
-                    <input type="hidden" name="scope" value="{current_scope}">
-                    <input type="hidden" name="tab" value="{clean_tab}">
-                    <input type="hidden" name="filter_status" value="{filter_status}">
-                    <input type="hidden" name="q" value="{q}">
-                    <button type="submit">{get_t(cfg, "scan_only", scope=scope_label)}</button>
-                </form>
-
-                <form method="post" action="/scan" style="display:inline;">
-                    <input type="hidden" name="scope" value="all">
-                    <input type="hidden" name="tab" value="{clean_tab}">
-                    <input type="hidden" name="filter_status" value="{filter_status}">
-                    <input type="hidden" name="q" value="{q}">
-                    <button type="submit" class="secondary">{get_t(cfg, "scan_all")}</button>
-                </form>
-
-                <form method="post" action="/download" style="display:inline;">
-                    <input type="hidden" name="scope" value="{current_scope}">
-                    <input type="hidden" name="tab" value="{clean_tab}">
-                    <input type="hidden" name="filter_status" value="{filter_status}">
-                    <input type="hidden" name="q" value="{q}">
-                    <button type="submit" class="success">{get_t(cfg, "download_missing", scope=scope_label, count=tab_miss)}</button>
-                </form>
-
-                <button type="button" id="btnCancel" class="danger" style="display:none;" onclick="cancelRunningAction()">{get_t(cfg, "cancel")}</button>
-            </div>
-        </div>
-
-        {saved_banner}
-
-        <!-- LIVE FORTSCHRITTS- & WARTESCHLANGEN-KARTE -->
-        <div id="progressCard" class="progress-card" style="display:none;">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-                <strong id="progStep" style="font-size:1.05rem;">{get_t(cfg, "op_in_progress")}</strong>
-                <span id="progCount" style="color:var(--text-muted); font-size:0.95rem; font-weight:600;">0 / 0</span>
-            </div>
-            <div class="progress-bar-bg">
-                <div id="progFill" class="progress-bar-fill"></div>
-            </div>
-            <div style="display:flex; justify-content:space-between; font-size:0.85rem; color:var(--text-muted);">
-                <span id="progItem">{get_t(cfg, "processing")}</span>
-                <span>{get_t(cfg, "downloaded_stat")}: <strong id="progDown" style="color:#5ce69a;">0</strong> | {get_t(cfg, "failed_stat")}: <strong id="progFail" style="color:#ff8585;">0</strong></span>
-            </div>
-
-            <div id="queueBox" class="queue-box" style="display:none;">
-                <div style="font-weight:600; margin-bottom:6px; color:#7db2ff;">{get_t(cfg, "next_in_queue")}</div>
-                <div id="queueList" style="color:var(--text-muted); font-size:0.8rem; margin-bottom:10px;">-</div>
-                <div style="font-weight:600; margin-bottom:4px; color:#5ce69a;">{get_t(cfg, "recently_finished")}</div>
-                <div id="recentList" style="font-size:0.8rem;">-</div>
-            </div>
-        </div>
-
-        <!-- REITER / TABS -->
-        <div class="tab-nav">
-            <a href="/?tab=movies&filter_status={filter_status}{f'&q={q}' if q else ''}" class="tab-btn {'active' if clean_tab in ('movies', 'filme') else ''}">🎬 {get_t(cfg, "movies")} ({filme_ok}/{total_filme})</a>
-            <a href="/?tab=shows&filter_status={filter_status}{f'&q={q}' if q else ''}" class="tab-btn {'active' if clean_tab in ('shows', 'serien') else ''}">📺 {get_t(cfg, "shows")} ({serien_ok}/{total_serien})</a>
-            <a href="/?tab=collections&filter_status={filter_status}{f'&q={q}' if q else ''}" class="tab-btn {'active' if clean_tab=='collections' else ''}">📁 {get_t(cfg, "collections")} ({cols_ok}/{total_cols})</a>
-            <a href="/?tab=libraries" class="tab-btn {'active' if clean_tab in ('libraries', 'ordner') else ''}">📂 {get_t(cfg, "libraries")} ({len(scanned_folders)})</a>
-        </div>
-
-        {'<!-- ORDNER TAB -->' if clean_tab in ('libraries', 'ordner') else ''}
-        <div style="display: {'block' if clean_tab in ('libraries', 'ordner') else 'none'}; background:var(--card-bg); padding:20px; border-radius:8px;">
-            <h3 style="margin-top:0;">{get_t(cfg, "lib_title")}</h3>
-            <p style="color:var(--text-muted); font-size:0.9rem;">{get_t(cfg, "lib_desc")}</p>
-            <ul style="line-height:1.8; font-size:0.95rem;">
-                {folder_list_html}
-            </ul>
-        </div>
-
-        <!-- FILTER-LEISTE & TABELLE -->
-        <div style="display: {'none' if clean_tab in ('libraries', 'ordner') else 'block'};">
-            <div style="background:var(--card-bg); padding:12px; border-radius:8px; margin-bottom:14px; display:flex; gap:14px; align-items:center; justify-content:space-between; flex-wrap:wrap;">
-                
-                <div class="pill-filter">
-                    <span style="font-size:0.85rem; color:var(--text-muted); margin-right:4px;">{get_t(cfg, "filter_label")}</span>
-                    <a href="/?tab={clean_tab}&filter_status=all{f'&q={q}' if q else ''}" class="pill {'active' if filter_status=='all' else ''}">{get_t(cfg, "all_pill", count=tab_total)}</a>
-                    <a href="/?tab={clean_tab}&filter_status=missing{f'&q={q}' if q else ''}" class="pill miss {'active' if filter_status=='missing' else ''}">{get_t(cfg, "missing_pill", count=tab_miss)}</a>
-                    <a href="/?tab={clean_tab}&filter_status=ok{f'&q={q}' if q else ''}" class="pill ok {'active' if filter_status=='ok' else ''}">{get_t(cfg, "present_pill", count=tab_ok)}</a>
-                </div>
-
-                <form method="get" action="/" style="display:flex; gap:6px; align-items:center;">
-                    <input type="hidden" name="tab" value="{clean_tab}">
-                    <input type="hidden" name="filter_status" value="{filter_status}">
-                    <input type="text" name="q" value="{q}" placeholder="{get_t(cfg, 'search_placeholder', scope=scope_label)}" style="width:200px;">
-                    <button type="submit" class="btn-sm">{get_t(cfg, "search_btn")}</button>
-                    {f'<a href="/?tab={clean_tab}&filter_status={filter_status}" class="btn-sm secondary">✕</a>' if q else ''}
-                </form>
-            </div>
-
-            <table>
-                <thead>
-                    <tr>
-                        <th style="width:50px;">{get_t(cfg, "th_cover")}</th>
-                        <th>{get_t(cfg, "th_title_path")}</th>
-                        <th>{get_t(cfg, "th_status")}</th>
-                        <th>{get_t(cfg, "th_preview")}</th>
-                        <th>{get_t(cfg, "th_actions")}</th>
-                    </tr>
-                </thead>
-                <tbody>{rows or f'<tr><td colspan="5" style="text-align:center; padding:30px; color:var(--text-muted);">{get_t(cfg, "no_entries", scope=scope_label)}</td></tr>'}</tbody>
-            </table>
-        </div>
-
-        <!-- THEME AUSWAHL-MODAL -->
-        <div id="themeModal" class="modal-backdrop">
-            <div class="modal">
-                <h2>
-                    <span id="themeModalTitle">{get_t(cfg, "modal_title", title="")}</span>
-                    <button class="modal-close" onclick="closeModal('themeModal')">&times;</button>
-                </h2>
-                
-                <div id="themeMetadataBanner" style="display:none; background:#192636; border:1px solid #2b4566; color:#7db2ff; padding:8px 12px; border-radius:6px; margin: 10px 0; font-size:0.85rem;"></div>
-
-                <div style="display:flex; gap:6px; margin: 12px 0 8px 0; flex-wrap:wrap; align-items:center;">
-                    <div style="position:relative; flex:1; min-width:200px; display:flex;">
-                        <input type="text" id="themeSearchInput" placeholder="{get_t(cfg, 'modal_search_placeholder')}" style="flex:1; padding-right:28px;" onkeydown="if(event.key==='Enter'){{event.preventDefault(); fetchCandidates(false);}}">
-                        <button type="button" onclick="document.getElementById('themeSearchInput').value=''; document.getElementById('themeSearchInput').focus();" title="Eingabefeld leeren" style="position:absolute; right:4px; top:50%; transform:translateY(-50%); background:transparent; border:none; color:#8b929a; cursor:pointer; font-size:0.9rem; padding:2px 6px;">✕</button>
-                    </div>
-                    <select id="themeSourceSelect" onchange="fetchCandidates(false)" style="padding:7px 10px; font-size:0.85rem; background:#1c2028; color:#e4e6eb; border:1px solid #323846; border-radius:6px;">
-                        <option value="all">🌐 Alle (YT + SC + Archive)</option>
-                        <option value="youtube">▶ YouTube</option>
-                        <option value="soundcloud">☁️ SoundCloud</option>
-                        <option value="archive">🏛️ Archive.org</option>
-                    </select>
-                    <button type="button" class="btn-sm" onclick="fetchCandidates(false)">{get_t(cfg, "modal_search_btn")}</button>
-                </div>
-                <div id="themeQuickChips" style="display:none; gap:6px; flex-wrap:wrap; margin-bottom:12px;"></div>
-
-                <div id="themeModalLoading" style="padding:25px; text-align:center; color:var(--text-muted);">
-                    Suche Soundtrack-Kandidaten auf YouTube, SoundCloud & Archive.org...
-                </div>
-
-                <div id="themeModalList" style="display:none;"></div>
-
-                <div style="margin-top:16px; border-top:1px solid #2b2f38; padding-top:12px;">
-                    <button type="button" class="btn-sm secondary" onclick="toggleLocalExtractBox()" style="width:100%; text-align:left; display:flex; justify-content:space-between; align-items:center; padding:8px 12px;">
-                        <span>🎞️ Aus lokaler Videodatei extrahieren (Fallback)</span>
-                        <span id="localExtractChevron">▼</span>
-                    </button>
-                    <div id="localExtractBox" style="display:none; margin-top:10px; background:#14171c; border:1px solid #2b2f38; border-radius:6px; padding:12px;">
-                        <div id="localExtractStatus" style="font-size:0.82rem; color:#8b929a;">Lade Video-Informationen...</div>
-                        <div id="localExtractControls" style="display:none; margin-top:10px;">
-                            <div id="localExtractPresets" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;"></div>
-                            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end;">
-                                <div>
-                                    <label style="display:block; font-size:0.75rem; color:#8b929a; margin-bottom:3px;">Startzeit (MM:SS / HH:MM:SS)</label>
-                                    <input type="text" id="localStartInput" value="00:00" style="width:120px; padding:5px 8px;" onkeydown="if(event.key==='Enter'){{event.preventDefault(); previewLocalAudio();}}">
-                                </div>
-                                <div>
-                                    <label style="display:block; font-size:0.75rem; color:#8b929a; margin-bottom:3px;">Länge (Sek.)</label>
-                                    <input type="number" id="localDurInput" value="60" min="10" max="270" style="width:80px; padding:5px 8px;" onkeydown="if(event.key==='Enter'){{event.preventDefault(); previewLocalAudio();}}">
-                                </div>
-                                <button type="button" class="btn-sm" id="btnPreviewLocalExtract" onclick="previewLocalAudio()" style="padding:6px 12px;">▶ Vorhören</button>
-                                <button type="button" class="btn-sm success" id="btnSaveLocalExtract" onclick="saveLocalAudio()" style="padding:6px 12px;">✓ Als theme.mp3 speichern</button>
-                            </div>
-                            <div id="localPreviewStatus" style="display:none; font-size:0.78rem; margin-top:8px;"></div>
-                            <div id="localAudioWrap" style="display:none; margin-top:8px;">
-                                <audio id="localExtractAudio" controls style="width:100%; height:34px;"></audio>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <script>
-            let currentModalItemId = null;
-
-            // Audio-Autostopp & 50% Standard-Lautstärke
-            document.addEventListener('play', function(e){{
-                e.target.volume = 0.5; // Angenehme Standard-Lautstärke
-                var audios = document.getElementsByTagName('audio');
-                for(var i = 0, len = audios.length; i < len; i++){{
-                    if(audios[i] != e.target){{
-                        audios[i].pause();
-                    }}
-                }}
-            }}, true);
-
-            function formatTimeSec(sec) {{
-                if (isNaN(sec) || sec < 0) return '00:00';
-                const m = Math.floor(sec / 60);
-                const s = Math.floor(sec % 60);
-                return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
-            }}
-
-            function togglePlay(id) {{
-                const audio = document.getElementById('audio_' + id);
-                const btn = document.getElementById('btn_play_' + id);
-                if (!audio) return;
-                if (audio.paused) {{
-                    audio.volume = 0.5;
-                    document.querySelectorAll('audio').forEach(a => {{ if (a !== audio) a.pause(); }});
-                    document.querySelectorAll('[id^="btn_play_"]').forEach(b => {{ b.innerText = '▶'; }});
-                    if (btn) btn.innerText = '⏳';
-                    audio.play().then(() => {{
-                        if (btn) btn.innerText = '⏸';
-                    }}).catch(e => {{
-                        console.error('Audio Play Error:', e);
-                        if (btn) {{
-                            btn.innerText = '⚠️';
-                            btn.title = 'Audio-Stream nicht verfügbar. Klicke rechts auf "Auf YouTube öffnen" oder wähle einen anderen Treffer!';
-                        }}
-                    }});
-                }} else {{
-                    audio.pause();
-                    if (btn) btn.innerText = '▶';
-                }}
-            }}
-
-            function seekMid(id) {{
-                const audio = document.getElementById('audio_' + id);
-                if (!audio) return;
-                if (audio.duration && !isNaN(audio.duration) && audio.duration > 0) {{
-                    audio.currentTime = audio.duration / 2;
-                }} else {{
-                    audio.currentTime = 45;
-                }}
-                if (audio.paused) {{
-                    togglePlay(id);
-                }}
-            }}
-
-            function onSeekInput(id) {{
-                const audio = document.getElementById('audio_' + id);
-                const slider = document.getElementById('seek_' + id);
-                if (!audio || !slider) return;
-                if (audio.duration && !isNaN(audio.duration)) {{
-                    audio.currentTime = (slider.value / 100) * audio.duration;
-                }}
-            }}
-
-            function updateSeek(id) {{
-                const audio = document.getElementById('audio_' + id);
-                const slider = document.getElementById('seek_' + id);
-                const timeSpan = document.getElementById('time_' + id);
-                const btn = document.getElementById('btn_play_' + id);
-                if (!audio || !slider) return;
-
-                if (audio.paused && btn && btn.innerText !== '▶') {{
-                    btn.innerText = '▶';
-                }} else if (!audio.paused && btn && btn.innerText !== '⏸') {{
-                    btn.innerText = '⏸';
-                }}
-
-                if (audio.duration && !isNaN(audio.duration) && audio.duration > 0) {{
-                    slider.value = (audio.currentTime / audio.duration) * 100;
-                    if (timeSpan) {{
-                        timeSpan.innerText = formatTimeSec(audio.currentTime) + ' / ' + formatTimeSec(audio.duration);
-                    }}
-                }}
-            }}
-
-            function initSeek(id) {{
-                const audio = document.getElementById('audio_' + id);
-                const timeSpan = document.getElementById('time_' + id);
-                if (audio && timeSpan && audio.duration && !isNaN(audio.duration)) {{
-                    timeSpan.innerText = '00:00 / ' + formatTimeSec(audio.duration);
-                }}
-            }}
-
-            async function toggleLocalExtractBox() {{
-                const box = document.getElementById('localExtractBox');
-                const chev = document.getElementById('localExtractChevron');
-                if (!box) return;
-                if (box.style.display === 'none') {{
-                    box.style.display = 'block';
-                    if (chev) chev.innerText = '▲';
-                    await loadLocalVideoInfo();
-                }} else {{
-                    box.style.display = 'none';
-                    if (chev) chev.innerText = '▼';
-                }}
-            }}
-
-            async function loadLocalVideoInfo() {{
-                const statusEl = document.getElementById('localExtractStatus');
-                const ctrlEl = document.getElementById('localExtractControls');
-                const presetsEl = document.getElementById('localExtractPresets');
-                if (!statusEl || !currentModalItemId) return;
-                statusEl.innerText = 'Analysiere lokale Videodatei (Kapitel & Dauer)...';
-                ctrlEl.style.display = 'none';
-                try {{
-                    const resp = await fetch('/api/local-video-info/' + currentModalItemId);
-                    const data = await resp.json();
-                    if (!data.ok) {{
-                        statusEl.innerHTML = '<span style="color:#ff8585;">' + (data.msg || 'Nicht verfügbar') + '</span>';
-                        return;
-                    }}
-                    statusEl.innerHTML = '📄 <strong>' + data.filename + '</strong> <span style="color:#8b929a;">(Dauer: ' + data.duration_str + ')</span>';
-                    ctrlEl.style.display = 'block';
-                    const chips = [];
-                    (data.chapters || []).forEach(ch => {{
-                        chips.push({{ label: '📌 ' + ch.title + ' (' + ch.start_str + ')', start_str: ch.start_str, duration: ch.duration }});
-                    }});
-                    (data.presets || []).forEach(pr => {{
-                        chips.push({{ label: '⏱ ' + pr.label, start_str: pr.start_str, duration: pr.duration }});
-                    }});
-                    presetsEl.innerHTML = chips.map(c =>
-                        `<button type="button" class="btn-sm secondary" style="font-size:0.74rem; padding:3px 8px;" onclick="selectLocalPreset('${{c.start_str}}', ${{c.duration}})">${{c.label}}</button>`
-                    ).join('');
-                    if (chips.length > 0) {{
-                        document.getElementById('localStartInput').value = chips[0].start_str;
-                        document.getElementById('localDurInput').value = chips[0].duration;
-                    }}
-                }} catch (e) {{
-                    statusEl.innerHTML = '<span style="color:#ff8585;">Fehler: ' + e + '</span>';
-                }}
-            }}
-
-            function selectLocalPreset(startStr, dur) {{
-                document.getElementById('localStartInput').value = startStr;
-                document.getElementById('localDurInput').value = dur;
-                previewLocalAudio();
-            }}
-
-            async function previewLocalAudio() {{
-                const startVal = document.getElementById('localStartInput').value.trim() || '00:00';
-                const durRaw = parseInt(document.getElementById('localDurInput').value || '60', 10);
-                const durVal = isNaN(durRaw) ? 60 : Math.max(10, Math.min(270, durRaw));
-                const wrap = document.getElementById('localAudioWrap');
-                const audio = document.getElementById('localExtractAudio');
-                const btn = document.getElementById('btnPreviewLocalExtract');
-                const stEl = document.getElementById('localPreviewStatus');
-                if (!wrap || !audio) return;
-
-                if (btn) {{ btn.disabled = true; btn.innerText = '⏳ Lädt...'; }}
-                if (stEl) {{
-                    stEl.style.display = 'block';
-                    stEl.style.color = '#7db2ff';
-                    stEl.innerText = '⏳ Extrahiere Vorschau ab ' + startVal + ' (' + durVal + 's)...';
-                }}
-                audio.pause();
-                const previewUrl = '/api/local-audio-preview/' + currentModalItemId + '?start=' + encodeURIComponent(startVal) + '&duration=' + durVal + '&t=' + Date.now();
-                try {{
-                    const resp = await fetch(previewUrl);
-                    if (!resp.ok) {{
-                        let errMsg = 'HTTP ' + resp.status;
-                        try {{
-                            const errJson = await resp.json();
-                            if (errJson && errJson.detail) errMsg = errJson.detail;
-                        }} catch (ignore) {{}}
-                        if (stEl) {{
-                            stEl.style.display = 'block';
-                            stEl.style.color = '#ff8585';
-                            stEl.innerText = '⚠️ ' + errMsg;
-                        }}
-                        return;
-                    }}
-                    const blob = await resp.blob();
-                    if (audio.dataset.blobUrl) {{
-                        try {{ URL.revokeObjectURL(audio.dataset.blobUrl); }} catch (ignore) {{}}
-                    }}
-                    const objUrl = URL.createObjectURL(blob);
-                    audio.dataset.blobUrl = objUrl;
-                    wrap.style.display = 'block';
-                    audio.src = objUrl;
-                    audio.load();
-                    audio.volume = 0.5;
-                    if (stEl) {{
-                        stEl.style.display = 'block';
-                        stEl.style.color = '#5ce69a';
-                        stEl.innerText = '▶ Vorschau ab ' + startVal + ' (' + durVal + 's)';
-                    }}
-                    audio.play().catch(e => console.error('Local Preview Error:', e));
-                }} catch (e) {{
-                    if (stEl) {{
-                        stEl.style.display = 'block';
-                        stEl.style.color = '#ff8585';
-                        stEl.innerText = '⚠️ Vorschau fehlgeschlagen: ' + e;
-                    }}
-                }} finally {{
-                    if (btn) {{ btn.disabled = false; btn.innerText = '▶ Vorhören'; }}
-                }}
-            }}
-
-            async function saveLocalAudio() {{
-                const btn = document.getElementById('btnSaveLocalExtract');
-                const startVal = document.getElementById('localStartInput').value.trim() || '00:00';
-                const durVal = parseInt(document.getElementById('localDurInput').value || '60', 10);
-                if (btn) {{ btn.disabled = true; btn.innerText = '⏳ Extrahiere...'; }}
-                try {{
-                    const resp = await fetch('/api/extract-local-theme/' + currentModalItemId, {{
-                        method: 'POST',
-                        headers: {{ 'Content-Type': 'application/json' }},
-                        body: JSON.stringify({{ start_sec: startVal, duration_sec: durVal }})
-                    }});
-                    const data = await resp.json();
-                    if (data.ok) {{
-                        const itemId = currentModalItemId;
-                        closeModal('themeModal');
-                        markItemCompleted(itemId, data.video_title || 'Lokal extrahiert', true);
-                    }} else {{
-                        alert('Fehler: ' + (data.msg || 'Unbekannt'));
-                    }}
-                }} catch (e) {{
-                    alert('Fehler beim Speichern: ' + e);
-                }} finally {{
-                    if (btn) {{ btn.disabled = false; btn.innerText = '✓ Als theme.mp3 speichern'; }}
-                }}
-            }}
-
-            function closeModal(id) {{
-                const modal = document.getElementById(id);
-                if (modal) {{
-                    const audios = modal.getElementsByTagName('audio');
-                    for (let a of audios) a.pause();
-                    document.querySelectorAll('[id^="btn_play_"]').forEach(b => {{ b.innerText = '▶'; }});
-                    modal.style.display = 'none';
-                }}
-            }}
-
-            function quickSearchChip(val) {{
-                const inp = document.getElementById('themeSearchInput');
-                if (inp) {{
-                    inp.value = val;
-                    fetchCandidates(false);
-                }}
-            }}
-
-            async function openThemeModal(itemId) {{
-                currentModalItemId = itemId;
-                const modal = document.getElementById('themeModal');
-                const row = document.getElementById('row_' + itemId);
-                const titleStr = row ? row.querySelector('strong').innerText.trim() : 'Titel';
-                const origEl = document.getElementById('orig_disp_' + itemId);
-                const origStr = origEl ? origEl.innerText.replace(/^\\[|\\]$/g, '').trim() : '';
-
-                document.getElementById('themeModalTitle').innerText = titleStr;
-                document.getElementById('themeSearchInput').value = origStr || titleStr;
-                const srcSel = document.getElementById('themeSourceSelect');
-                if (srcSel) srcSel.value = 'all';
-                const banner = document.getElementById('themeMetadataBanner');
-                if (banner) banner.style.display = 'none';
-                const locBox = document.getElementById('localExtractBox');
-                if (locBox) locBox.style.display = 'none';
-                const locChev = document.getElementById('localExtractChevron');
-                if (locChev) locChev.innerText = '▼';
-                const locWrap = document.getElementById('localAudioWrap');
-                if (locWrap) locWrap.style.display = 'none';
-                const locPrevSt = document.getElementById('localPreviewStatus');
-                if (locPrevSt) {{ locPrevSt.style.display = 'none'; locPrevSt.innerText = ''; }}
-                const locAudio = document.getElementById('localExtractAudio');
-                if (locAudio) {{ locAudio.pause(); locAudio.removeAttribute('src'); }}
-                modal.style.display = 'flex';
-
-                await fetchCandidates(true);
-            }}
-
-            async function fetchCandidates(isAutoInit = false) {{
-                const loading = document.getElementById('themeModalLoading');
-                const list = document.getElementById('themeModalList');
-                const q = isAutoInit ? '' : document.getElementById('themeSearchInput').value.trim();
-                const srcEl = document.getElementById('themeSourceSelect');
-                const srcVal = srcEl ? srcEl.value : 'all';
-
-                loading.style.display = 'block';
-                list.style.display = 'none';
-                list.innerHTML = '';
-
-                try {{
-                    const url = '/api/theme-candidates/' + currentModalItemId + '?source=' + encodeURIComponent(srcVal) + (q ? ('&q=' + encodeURIComponent(q)) : '');
-                    const resp = await fetch(url);
-                    const data = await resp.json();
-
-                    loading.style.display = 'none';
-                    list.style.display = 'block';
-
-                    const chipsBox = document.getElementById('themeQuickChips');
-                    if (chipsBox) {{
-                        const chipList = [];
-                        if (data.original_title) chipList.push(data.original_title);
-                        if (data.title && data.title.toLowerCase() !== (data.original_title || '').toLowerCase()) chipList.push(data.title);
-                        if (data.soundtrack_info && data.soundtrack_info.composer && data.soundtrack_info.title && !['soundtrack', 'theme song', 'titelmusik'].includes(data.soundtrack_info.title.toLowerCase())) chipList.push(data.soundtrack_info.composer + ' ' + data.soundtrack_info.title);
-                        if (data.soundtrack_info && data.soundtrack_info.composer) chipList.push(data.soundtrack_info.composer + ' ' + (data.original_title || data.title || ''));
-                        if (chipList.length > 0) {{
-                            chipsBox.style.display = 'flex';
-                            chipsBox.innerHTML = '<span style="font-size:0.75rem; color:#8b929a; align-self:center;">Schnellsuche:</span>' + chipList.map(ch =>
-                                `<button type="button" class="btn-sm secondary" style="font-size:0.74rem; padding:3px 8px;" onclick="quickSearchChip(${{JSON.stringify(ch).replace(/"/g, '&quot;')}})">🔍 ${{ch}}</button>`
-                            ).join('');
-                        }} else {{
-                            chipsBox.style.display = 'none';
-                        }}
-                    }}
-
-                    const banner = document.getElementById('themeMetadataBanner');
-                    if (data.soundtrack_info && data.soundtrack_info.display) {{
-                        banner.style.display = 'block';
-                        banner.innerHTML = '🎯 <strong>Erkannter Soundtrack:</strong> ' + data.soundtrack_info.display + ' <span style="color:#8b929a;">(Quelle: ' + data.soundtrack_info.source + ')</span>';
-                    }}
-
-                    if (!data.ok || !data.candidates || data.candidates.length === 0) {{
-                        list.innerHTML = '<div style="text-align:center; padding:20px; color:var(--text-muted);">{get_t(cfg, "modal_no_matches")}</div>';
-                        return;
-                    }}
-
-                    window.modalCandidates = {{}};
-                    data.candidates.forEach(c => {{
-                        const key = c.dom_id || c.id;
-                        window.modalCandidates[key] = c;
-                    }});
-
-                    list.innerHTML = data.candidates.map(c => {{
-                        const key = c.dom_id || c.id;
-                        const srcName = c.source || 'YouTube';
-                        const srcBg = srcName === 'SoundCloud' ? '#c2410c' : (srcName === 'Archive.org' ? '#0f766e' : (srcName === 'ThemerrDB' ? '#6d28d9' : '#991b1b'));
-                        return `
-                        <div class="candidate-row" style="padding:12px; border-bottom:1px solid #2b2f38; display:flex; flex-direction:column; gap:8px;">
-                            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
-                                <div style="flex:1;">
-                                    <div style="font-weight:600; font-size:0.92rem; color:#e4e6eb;">
-                                        <span style="display:inline-block; font-size:0.68rem; background:${{srcBg}}; color:#fff; padding:1px 6px; border-radius:4px; margin-right:6px; vertical-align:middle;">${{srcName}}</span>${{c.title}}
-                                    </div>
-                                    <div style="font-size:0.75rem; color:#8b929a; margin-top:2px;">
-                                        ${{c.uploader ? (c.uploader + ' • ') : ''}}{get_t(cfg, "modal_length")}${{c.duration_str}}
-                                        • <a href="${{c.url}}" target="_blank" rel="noopener" style="color:#7db2ff; text-decoration:none;">Öffnen ↗</a>
-                                    </div>
-                                </div>
-                                <button type="button" class="btn-sm success" id="btn_apply_${{key}}" style="padding:6px 14px; font-weight:600;" onclick="applyCandidateById('${{key}}')">{get_t(cfg, "modal_apply")}</button>
-                            </div>
-                            
-                            <div style="display:flex; align-items:center; gap:8px; background:#181b20; padding:6px 10px; border-radius:6px; border:1px solid #2d323b;">
-                                <audio id="audio_${{key}}" preload="none" src="/api/candidate-stream?v=${{encodeURIComponent(c.url || c.id)}}" ontimeupdate="updateSeek('${{key}}')" onloadedmetadata="initSeek('${{key}}')"></audio>
-                                
-                                <button type="button" class="btn-sm" id="btn_play_${{key}}" onclick="togglePlay('${{key}}')" style="background:#2b7de9; min-width:32px; padding:4px 8px;" title="Play / Pause">▶</button>
-                                <button type="button" class="btn-sm secondary" onclick="seekMid('${{key}}')" style="font-size:0.75rem; padding:4px 8px; white-space:nowrap;" title="{get_t(cfg, 'modal_seek_title')}">{get_t(cfg, "modal_seek_mid")}</button>
-                                
-                                <input type="range" id="seek_${{key}}" min="0" max="100" value="0" style="flex:1; cursor:pointer; accent-color:#2b7de9;" oninput="onSeekInput('${{key}}')">
-                                
-                                <span id="time_${{key}}" style="font-size:0.75rem; color:#8b929a; font-family:monospace; min-width:85px; text-align:right;">00:00 / ${{c.duration_str || '--:--'}}</span>
-                            </div>
-                        </div>
-                    `;}}).join('');
-
-                }} catch (e) {{
-                    loading.style.display = 'none';
-                    list.style.display = 'block';
-                    list.innerHTML = '<div style="color:#ff8585; padding:15px;">{get_t(cfg, "modal_search_err")}' + e + '</div>';
-                }}
-            }}
-
-            async function editOrigTitle(itemId) {{
-                const wrap = document.getElementById('orig_wrap_' + itemId);
-                if (!wrap) return;
-                const currentOrig = wrap.getAttribute('data-orig') || '';
-                const localTitle = wrap.getAttribute('data-title') || '';
-                const nextVal = prompt('Originaltitel eingeben (leer lassen zum Zurücksetzen):', currentOrig);
-                if (nextVal === null) return;
-                const cleaned = nextVal.trim();
-                try {{
-                    const resp = await fetch('/api/update-orig-title/' + encodeURIComponent(itemId), {{
-                        method: 'POST',
-                        headers: {{ 'Content-Type': 'application/json' }},
-                        body: JSON.stringify({{ original_title: cleaned }})
-                    }});
-                    const data = await resp.json();
-                    if (data.ok) {{
-                        const saved = (data.original_title || '').trim();
-                        wrap.setAttribute('data-orig', saved);
-                        if (saved && saved.toLowerCase() !== localTitle.toLowerCase()) {{
-                            wrap.innerHTML = ' <small style="color:#9aa4b2; font-weight:normal;">[' + saved.replace(/</g, '&lt;').replace(/>/g, '&gt;') + ']</small>';
-                        }} else {{
-                            wrap.innerHTML = '';
-                        }}
-                    }} else {{
-                        alert(data.msg || 'Fehler beim Speichern');
-                    }}
-                }} catch (e) {{
-                    alert('Request failed: ' + e);
-                }}
-            }}
-
-            async function applyCandidateById(candidateId) {{
-                const c = (window.modalCandidates && window.modalCandidates[candidateId]) || {{}};
-                const btn = document.getElementById('btn_apply_' + candidateId);
-                if (btn) {{
-                    btn.innerText = '⏳';
-                    btn.disabled = true;
-                }}
-
-                const itemId = currentModalItemId;
-                closeModal('themeModal');
-
-                const staticEl = document.getElementById('status_static_' + itemId);
-                const barBox = document.getElementById('prog_bar_box_' + itemId);
-                const barTxt = document.getElementById('prog_bar_txt_' + itemId);
-                if (staticEl) staticEl.style.display = 'none';
-                if (barBox) barBox.style.display = 'block';
-                if (barTxt) barTxt.innerText = 'Download gestartet...';
-
-                const fd = new FormData();
-                fd.append('custom_input', c.url || ('https://www.youtube.com/watch?v=' + candidateId));
-                fd.append('custom_title', c.title || '');
-
-                try {{
-                    const resp = await fetch('/api/download-single/' + itemId, {{
-                        method: 'POST',
-                        body: fd
-                    }});
-                    const card = document.getElementById('progressCard');
-                    if (card) card.style.display = 'block';
-                    pollProgress();
-                }} catch (e) {{
-                    if (barTxt) barTxt.innerText = 'Fehler: ' + e;
-                }}
-            }}
-
-            async function submitInlineDownload(itemId, formEl) {{
-                const inp = formEl.querySelector('input[name="custom_input"]');
-                const val = (inp ? inp.value : '').trim();
-                if (!val) return;
-
-                const staticEl = document.getElementById('status_static_' + itemId);
-                const barBox = document.getElementById('prog_bar_box_' + itemId);
-                const barTxt = document.getElementById('prog_bar_txt_' + itemId);
-                if (staticEl) staticEl.style.display = 'none';
-                if (barBox) barBox.style.display = 'block';
-                if (barTxt) barTxt.innerText = 'Download gestartet...';
-
-                const fd = new FormData();
-                fd.append('custom_input', val);
-
-                try {{
-                    const resp = await fetch('/api/download-single/' + itemId, {{
-                        method: 'POST',
-                        body: fd
-                    }});
-                    const card = document.getElementById('progressCard');
-                    if (card) card.style.display = 'block';
-                    pollProgress();
-                }} catch (e) {{
-                    if (barTxt) barTxt.innerText = 'Fehler: ' + e;
-                }}
-            }}
-
-            async function cancelRunningAction() {{
-                try {{
-                    await fetch('/api/cancel', {{ method: 'POST' }});
-                    document.getElementById('progStep').innerText = 'Abbruch angefordert...';
-                }} catch (e) {{}}
-            }}
-
-            let wasRunning = false;
-            let activeActionType = "";
-            let reloadTriggered = false;
-
-            async function pollProgress() {{
-                try {{
-                    const resp = await fetch('/api/progress');
-                    const data = await resp.json();
-                    const card = document.getElementById('progressCard');
-                    const cancelBtn = document.getElementById('btnCancel');
-                    const qBox = document.getElementById('queueBox');
-
-                    if (data.is_running) {{
-                        wasRunning = true;
-                        activeActionType = data.action_type || "scan";
-
-                        if (card) card.style.display = 'block';
-                        if (cancelBtn) cancelBtn.style.display = 'inline-flex';
-                        
-                        document.getElementById('progStep').innerText = (data.action_type === 'download' ? '⬇️ ' : '🔍 ') + data.current_step;
-                        document.getElementById('progCount').innerText = data.processed + ' / ' + data.total + ' (' + data.percent + '%)';
-                        document.getElementById('progFill').style.width = data.percent + '%';
-                        document.getElementById('progItem').innerText = data.current_item_title || '';
-                        document.getElementById('progDown').innerText = data.new_downloaded;
-                        document.getElementById('progFail').innerText = data.failed;
-
-                        // Zeige Zeilen-Balken nur bei Downloads
-                        if (data.action_type === 'download' && data.current_item_id) {{
-                            const barBox = document.getElementById('prog_bar_box_' + data.current_item_id);
-                            const barFill = document.getElementById('prog_bar_fill_' + data.current_item_id);
-                            const barTxt = document.getElementById('prog_bar_txt_' + data.current_item_id);
-                            const staticEl = document.getElementById('status_static_' + data.current_item_id);
-                            
-                            if (barBox && barFill && barTxt) {{
-                                barBox.style.display = 'block';
-                                if (staticEl) staticEl.style.display = 'none';
-                                const itemInfo = (data.item_status && data.item_status[data.current_item_id]) || {{}};
-                                const pct = itemInfo.percent || 50;
-                                barFill.style.width = pct + '%';
-                                barTxt.innerText = itemInfo.step || 'Lädt Theme...';
-                            }}
-                        }}
-
-                        if (data.action_type === 'download') {{
-                            if (qBox) qBox.style.display = 'block';
-                            if (data.queue && data.queue.length > 0) {{
-                                document.getElementById('queueList').innerText = data.queue.slice(0, 6).join(' • ') + (data.queue.length > 6 ? ' ... (+' + (data.queue.length - 6) + ' weitere)' : '');
-                            }} else {{
-                                document.getElementById('queueList').innerText = '{get_t(cfg, "no_more_queue")}';
-                            }}
-
-                            if (data.recent_finished && data.recent_finished.length > 0) {{
-                                document.getElementById('recentList').innerHTML = data.recent_finished.slice(0, 4).map(r => 
-                                    '<div style="color:' + (r.ok ? '#5ce69a' : '#ff8585') + '; margin-bottom:2px;">' + (r.ok ? '✓ ' : '✕ ') + '<strong>' + r.title + '</strong>: ' + r.msg + '</div>'
-                                ).join('');
-                            }}
-                        }} else {{
-                            if (qBox) qBox.style.display = 'none';
-                        }}
-                    }} else {{
-                        if (cancelBtn) cancelBtn.style.display = 'none';
-
-                        // Ein laufender Vorgang wurde gerade abgeschlossen!
-                        if (wasRunning) {{
-                            wasRunning = false;
-                            const finishedAction = activeActionType;
-                            activeActionType = "";
-
-                            if (card) card.style.display = 'block';
-                            document.getElementById('progStep').innerText = '✓ ' + (data.current_step || 'Abgeschlossen');
-                            document.getElementById('progFill').style.width = '100%';
-                            document.getElementById('progDown').innerText = data.new_downloaded;
-                            document.getElementById('progFail').innerText = data.failed;
-
-                            // Bei SCAN: Genau 1x die Seite neu laden, damit die frisch erfasste Bibliothek sichtbar wird!
-                            if (finishedAction === 'scan' && !reloadTriggered) {{
-                                reloadTriggered = true;
-                                document.getElementById('progItem').innerText = 'Scan beendet – aktualisiere Tabelle...';
-                                setTimeout(() => {{
-                                    window.location.href = window.location.href;
-                                }}, 1200);
-                                return;
-                            }}
-
-                            // Bei DOWNLOAD: KEIN Reload!
-                            if (finishedAction === 'download') {{
-                                document.getElementById('progItem').innerText = 'Download beendet.';
-                                setTimeout(() => {{
-                                    if (card) card.style.display = 'none';
-                                }}, 3500);
-                            }}
-                        }} else {{
-                            // Wenn nichts läuft und nichts gerade abgeschlossen wurde:
-                            // Fortschrittskarte bleibt ausgeblendet! Kein Geflacker, kein Reload!
-                            if (card && card.style.display !== 'none' && !wasRunning) {{
-                                card.style.display = 'none';
-                            }}
-                        }}
-                    }}
-                }} catch (e) {{}}
-            }}
-
-            setInterval(pollProgress, 1500);
-            pollProgress();
-        </script>
-    </body>
-    </html>
-    """
-
-@app.post("/settings")
-def update_settings(
-    jellyfin_url: str = Form(""),
-    jellyfin_api_key: str = Form(""),
-    plex_url: str = Form(""),
-    plex_token: str = Form(""),
-    custom_bg_url: str = Form(""),
-    min_duration_sec: int = Form(25),
-    max_duration_sec: int = Form(270),
-    audio_fade: Optional[str] = Form(None),
-    ui_language: str = Form("de"),
-    scan_interval_hours: int = Form(12)
-):
-    cfg = load_config()
-    cfg["jellyfin_url"] = clean_url_input(jellyfin_url)
-    cfg["jellyfin_api_key"] = jellyfin_api_key.strip()
-    cfg["plex_url"] = clean_url_input(plex_url)
-    cfg["plex_token"] = plex_token.strip()
-    if custom_bg_url.strip():
-        cfg["custom_bg_url"] = custom_bg_url.strip()
-    cfg["min_duration_sec"] = min_duration_sec
-    cfg["max_duration_sec"] = max_duration_sec
-    cfg["audio_fade"] = bool(audio_fade)
-    cfg["ui_language"] = ui_language.strip() or "de"
-    cfg["scan_interval_hours"] = scan_interval_hours
-
-    save_config(cfg)
-    threading.Thread(target=run_scan, kwargs={"scope": "all"}, daemon=True).start()
-    return RedirectResponse("/?settings=saved", status_code=303)
-
-@app.get("/", response_class=HTMLResponse)
-def index(q: str = "", filter_status: str = "all", tab: str = "filme", settings: str = ""):
-    cfg = load_config()
-    bg_url = cfg.get("custom_bg_url") or "https://images.unsplash.com/photo-1536440136628-849c177e76a1?q=80&w=2025&auto=format&fit=crop"
-    state = load_state()
-    all_items = list(state["items"].values())
-
-    clean_tab = normalize_tab(tab)
-
-    total_filme = sum(1 for i in all_items if i.get("type") == "Film")
-    filme_ok = sum(1 for i in all_items if i.get("type") == "Film" and i.get("has_theme"))
-    filme_miss = total_filme - filme_ok
-
-    total_serien = sum(1 for i in all_items if i.get("type") == "Serie")
-    serien_ok = sum(1 for i in all_items if i.get("type") == "Serie" and i.get("has_theme"))
-    serien_miss = total_serien - serien_ok
-
-    total_cols = sum(1 for i in all_items if i.get("type") == "Collection")
-    cols_ok = sum(1 for i in all_items if i.get("type") == "Collection" and i.get("has_theme"))
-    cols_miss = total_cols - cols_ok
-
-    scanned_folders = state.get("folders", [])
-
-    type_map = {"movies": "Film", "shows": "Serie", "collections": "Collection", "filme": "Film", "serien": "Serie"}
-    current_scope = type_map.get(clean_tab, "Film")
-
-    tab_items = [i for i in all_items if i.get("type") == current_scope]
-    tab_total = len(tab_items)
-    tab_ok = sum(1 for i in tab_items if i.get("has_theme"))
-    tab_miss = tab_total - tab_ok
-
-    items = tab_items
-    if q:
-        items = [
-            i for i in items
-            if q.lower() in i.get("title", "").lower() or q.lower() in (i.get("original_title") or "").lower() or q.lower() in (st_cache.get(i.get("id", ""), {}).get("resolved_orig_title") or "").lower()
-        ]
-    if filter_status == "missing":
-        items = [i for i in items if not i.get("has_theme")]
-    elif filter_status == "ok":
-        items = [i for i in items if i.get("has_theme")]
-
-    items.sort(key=lambda x: (x.get("has_theme", False), x.get("title", "").lower()))
-    st_cache = state.get("soundtrack_cache", {})
-
-    del_confirm_msg = get_t(cfg, "btn_delete_confirm")
-    rows = ""
-    for it in items:
-        iid = it["id"]
-        has_theme = bool(it.get("has_theme"))
-        st_hint = ""
-        c_info = st_cache.get(iid)
-        if c_info and c_info.get("display"):
-            st_hint = f"<div style='font-size:0.75rem; color:#7db2ff; margin-top:2px;'>🎯 {c_info['display']} <span style='color:#8b929a;'>({c_info.get('source')})</span></div>"
-        orig_val = (it.get("original_title") or (c_info.get("resolved_orig_title") if c_info else "") or "").strip()
-        orig_hint = (
-            f" <small style='color:#9aa4b2; font-weight:normal;'>[{orig_val}]</small>"
-            if orig_val and orig_val.lower() != it["title"].lower()
-            else ""
-        )
-
-        badge = (
-            f'<span class="badge ok">{get_t(cfg, "status_present")}</span>'
-            if has_theme
-            else f'<span class="badge miss">{get_t(cfg, "status_missing")}</span>'
-        )
-        player = (
-            f'<audio controls preload="none" src="/audio/{iid}?t={int(time.time())}"></audio>'
-            if has_theme
-            else "-"
-        )
-
-        if has_theme:
-            v_title = it.get("video_title") or it.get("status") or "theme.mp3"
-            if v_title in ("Vorhanden", "Present", "Heruntergeladen", "Downloaded", "Manueller Link"):
-                v_title = "theme.mp3"
-            sub_info = f"<div style='font-size:0.75rem; color:#5ce69a; margin-top:3px;'>🎵 {v_title}</div>"
-        else:
-            err_msg = it.get("status") or ""
-            if err_msg and err_msg not in ("Fehlt", "Missing", "Vorhanden", "Present"):
-                sub_info = f"<div style='font-size:0.75rem; color:#ff8585; margin-top:3px;'>⚠️ {err_msg}</div>"
-            else:
-                sub_info = ""
-
-        rows += f"""
-        <tr id="row_{iid}">
-            <td style="width: 50px; padding: 6px;">
-                <img src="/poster/{iid}" style="width: 44px; height: 64px; object-fit: cover; border-radius: 4px; display: block;" loading="lazy" alt="Cover">
-            </td>
-            <td>
-                <strong>{it['title']}</strong><span id="orig_wrap_{iid}" data-orig="{html.escape(orig_val, quote=True)}" data-title="{html.escape(it['title'], quote=True)}">{orig_hint}</span><button type="button" onclick="editOrigTitle('{iid}')" title="Originaltitel bearbeiten / Edit original title" style="background:none; border:none; color:#7d8590; cursor:pointer; padding:0 3px; font-size:0.76rem; vertical-align:middle;">✏️</button> <small>({it.get('year') or '-'})</small><br>
-                <span class="meta">{it.get('source', 'Jellyfin')} • <code>{it.get('dir') or it.get('path', '')}</code></span>
-                {st_hint}
-            </td>
-            <td style="min-width: 160px;">
-                <div id="status_box_{iid}">
-                    <div id="status_static_{iid}">
-                        {badge}
-                        {sub_info}
-                    </div>
-                    <div id="prog_bar_box_{iid}" style="display:none; margin-top:2px;">
-                        <span class="badge" style="background:#2563eb; color:#fff; font-size:0.7rem;">⏳ LÄDT THEME...</span>
-                        <div class="mini-bar">
-                            <div id="prog_bar_fill_{iid}" class="mini-bar-fill" style="width:0%;"></div>
-                        </div>
-                        <div id="prog_bar_txt_{iid}" style="color:#7db2ff; font-size:0.72rem; margin-top:3px;">Processing...</div>
-                    </div>
-                </div>
-            </td>
-            <td>{player}</td>
-            <td style="white-space: nowrap;">
-                <div style="display:inline-flex; gap:4px; align-items:center;">
-                    <button type="button" class="btn-sm" style="background:#5c3b99;" onclick="openThemeModal('{iid}')" title="{get_t(cfg, 'btn_select_title')}">{get_t(cfg, "btn_select")}</button>
-                    <form onsubmit="event.preventDefault(); submitInlineDownload('{iid}', this);" class="inline-form">
-                        <input type="text" name="custom_input" placeholder="{get_t(cfg, 'btn_dl_placeholder')}" style="width:115px; font-size:0.8rem; padding:4px 6px;">
-                        <button type="submit" class="btn-sm" title="{get_t(cfg, 'btn_dl_title')}">▶️</button>
-                    </form>
-                    <form method="post" action="/scan-single/{iid}" style="display:inline;" onsubmit="this.querySelector('button').innerText='⏳';">
-                        <input type="hidden" name="tab" value="{clean_tab}">
-                        <input type="hidden" name="filter_status" value="{filter_status}">
-                        <input type="hidden" name="q" value="{q}">
-                        <button type="submit" class="btn-sm secondary" title="{get_t(cfg, 'btn_recheck_title')}">🔄</button>
-                    </form>
-                    <form method="post" action="/delete/{iid}" style="display:inline;" onsubmit="return confirm('{del_confirm_msg}');">
-                        <input type="hidden" name="tab" value="{clean_tab}">
-                        <input type="hidden" name="filter_status" value="{filter_status}">
-                        <input type="hidden" name="q" value="{q}">
-                        <button type="submit" class="btn-sm danger" title="{get_t(cfg, 'btn_delete_title')}">✕</button>
-                    </form>
-                </div>
-            </td>
-        </tr>
-        """
-
-    saved_banner = f'<div class="banner">{get_t(cfg, "settings_saved_banner")}</div>' if settings == "saved" else ""
-    folder_list_html = "".join(f"<li style='margin-bottom:6px;'><code>{f}</code></li>" for f in scanned_folders) or "<li>{lib_empty_placeholder}</li>"
-
-    scope_label = "Movies" if current_scope == "Film" else ("TV Shows" if current_scope == "Serie" else "Collections")
-
-    return f"""
-    <!doctype html>
-    <html lang="de">
-    <head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>Theme Fetcher</title>
-        <style>
-            :root {{
-                --bg: #05070a;
-                --card-bg: rgba(10, 14, 22, 0.35);
-                --card-hover: rgba(20, 28, 42, 0.55);
-                --border: rgba(255, 255, 255, 0.12);
-                --text: #ffffff;
-                --text-muted: #b4bfce;
-                --primary: #3b82f6;
-                --primary-hover: #2563eb;
-                --danger: #ef4444;
-                --danger-hover: #dc2626;
-                --success: #10b981;
-                --success-bg: rgba(16, 185, 129, 0.28);
-                --success-text: #34d399;
-                --miss-bg: rgba(239, 68, 68, 0.28);
-                --miss-text: #fca5a5;
-            }}
-            * {{ box-sizing: border-box; }}
-            body {{
-                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-                background:
-                    linear-gradient(180deg, rgba(5, 7, 10, 0.25) 0%, rgba(5, 7, 10, 0.45) 50%, rgba(5, 7, 10, 0.70) 100%),
-                    url('{bg_url}') center center / cover no-repeat fixed;
-                background-color: var(--bg);
-                color: var(--text);
-                margin: 0;
-                padding: 24px;
-                min-height: 100vh;
-                text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
-            }}
-            .header {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 14px; }}
-            h1 {{ margin: 0; font-size: 1.6rem; letter-spacing: -0.5px; display: flex; align-items: center; gap: 8px; }}
-            .stats {{ color: var(--text-muted); font-size: 0.95rem; margin-top: 4px; }}
-            button, .btn {{ background: var(--primary); color: white; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-weight: 500; font-size: 0.9rem; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }}
-            button:hover, .btn:hover {{ background: var(--primary-hover); }}
-            button.secondary, .btn.secondary {{ background: #2a2e36; color: var(--text); }}
-            button.secondary:hover, .btn.secondary:hover {{ background: #353b45; }}
-            button.success, .btn.success {{ background: var(--success); }}
-            button.success:hover, .btn.success:hover {{ background: #218838; }}
-            button.danger, .btn.danger {{ background: var(--danger); }}
-            button.danger:hover, .btn.danger:hover {{ background: #a82e2e; }}
-            .btn-sm {{ padding: 4px 8px; font-size: 0.8rem; border-radius: 4px; }}
-            input[type="text"], input[type="number"], select {{ background: #1e2126; border: 1px solid #343840; color: #fff; padding: 7px 10px; border-radius: 6px; font-size: 0.85rem; }}
-            input[type="text"]:focus, select:focus {{ outline: none; border-color: var(--primary); }}
-            table {{ width: 100%; border-collapse: collapse; background: var(--card-bg); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-top: 14px; box-shadow: 0 12px 40px rgba(0,0,0,0.6); }}
-            th, td {{ padding: 10px 14px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }}
-            th {{ background: rgba(10, 14, 20, 0.45); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); font-size: 0.8rem; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.5px; }}
-            tr:hover td {{ background: var(--card-hover); }}
-            .meta {{ font-size: 0.75rem; color: #8b929a; }}
-            .badge {{ padding: 3px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; display:inline-block; }}
-            .badge.ok {{ background: var(--success-bg); color: var(--success-text); }}
-            .badge.miss {{ background: var(--miss-bg); color: var(--miss-text); }}
-            .inline-form {{ display: inline-flex; gap: 4px; }}
-            audio {{ height: 32px; width: 190px; }}
-            .banner {{ background: #1d4d32; color: #5ce69a; padding: 10px 16px; border-radius: 6px; margin-bottom: 16px; font-weight: 500; }}
-            
-            /* HIGH-END PROGRESS & DOWNLOAD BAR */
-            @keyframes shimmer {{
-                0% {{ background-position: -200% 0; }}
-                100% {{ background-position: 200% 0; }}
-            }}
-            @keyframes pulseBorder {{
-                0%, 100% {{ border-color: rgba(59, 130, 246, 0.4); box-shadow: 0 8px 30px rgba(59, 130, 246, 0.25); }}
-                50% {{ border-color: rgba(16, 185, 129, 0.6); box-shadow: 0 8px 30px rgba(16, 185, 129, 0.35); }}
-            }}
-            .progress-card {{
-                background: rgba(12, 16, 24, 0.85);
-                backdrop-filter: blur(20px);
-                -webkit-backdrop-filter: blur(20px);
-                border: 1px solid rgba(59, 130, 246, 0.4);
-                border-radius: 12px;
-                padding: 18px 22px;
-                margin-bottom: 20px;
-                box-shadow: 0 12px 36px rgba(0,0,0,0.6);
-                animation: pulseBorder 4s infinite ease-in-out;
-            }}
-            .progress-bar-bg {{
-                background: #141820;
-                height: 14px;
-                border-radius: 7px;
-                overflow: hidden;
-                margin: 12px 0 10px 0;
-                border: 1px solid rgba(255, 255, 255, 0.08);
-                box-shadow: inset 0 2px 4px rgba(0,0,0,0.5);
-            }}
-            .progress-bar-fill {{
-                background: linear-gradient(90deg, #3b82f6 0%, #06b6d4 50%, #10b981 100%);
-                background-size: 200% 100%;
-                animation: shimmer 2.5s infinite linear;
-                height: 100%;
-                width: 0%;
-                transition: width 0.4s ease;
-                border-radius: 7px;
-                box-shadow: 0 0 14px rgba(16, 185, 129, 0.5);
-            }}
-            .queue-box {{
-                background: rgba(10, 14, 20, 0.6);
-                border: 1px solid rgba(255, 255, 255, 0.08);
-                border-radius: 8px;
-                padding: 12px;
-                margin-top: 14px;
-                font-size: 0.85rem;
-            }}
-            .mini-bar {{
-                background: #141820;
-                height: 6px;
-                border-radius: 3px;
-                overflow: hidden;
-                margin-top: 6px;
-                width: 135px;
-                border: 1px solid rgba(255, 255, 255, 0.12);
-            }}
-            .mini-bar-fill {{
-                background: linear-gradient(90deg, #3b82f6, #10b981);
-                height: 100%;
-                width: 0%;
-                transition: width 0.3s;
-            }}
-            
-            /* TABS */
-            .tab-nav {{ display: flex; gap: 8px; margin-bottom: 14px; border-bottom: 1px solid var(--border); padding-bottom: 8px; flex-wrap: wrap; }}
-            .tab-btn {{ background: transparent; color: var(--text-muted); border: 1px solid transparent; padding: 8px 16px; border-radius: 6px; font-size: 0.95rem; cursor: pointer; text-decoration: none; font-weight: 600; }}
-            .tab-btn:hover {{ background: #20242b; color: #fff; }}
-            .tab-btn.active {{ background: #2b7de9; color: #fff; }}
-            
-            /* FILTER PILLS */
-            .pill-filter {{ display: flex; gap: 8px; align-items: center; flex-wrap:wrap; }}
-            .pill {{ background: #20242b; color: var(--text-muted); border: 1px solid #2d323b; padding: 5px 12px; border-radius: 20px; font-size: 0.85rem; text-decoration: none; font-weight: 500; cursor: pointer; }}
-            .pill:hover {{ color: #fff; border-color: #3f4552; }}
-            .pill.active {{ background: #2b7de9; color: #fff; border-color: #2b7de9; }}
-            .pill.miss.active {{ background: #c93b3b; color: #fff; border-color: #c93b3b; }}
-            .pill.ok.active {{ background: #28a745; color: #fff; border-color: #28a745; }}
-
-            /* MODAL DIALOG */
-            .modal-backdrop {{ position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.75); display: none; align-items: center; justify-content: center; z-index: 1000; }}
-            .modal {{ background: rgba(18, 22, 29, 0.94); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 12px; width: 92%; max-width: 680px; padding: 24px; box-shadow: 0 16px 40px rgba(0,0,0,0.6); max-height: 90vh; overflow-y: auto; }}
-            .modal h2 {{ margin-top: 0; font-size: 1.2rem; border-bottom: 1px solid var(--border); padding-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }}
-            .modal-close {{ background: transparent; color: var(--text-muted); border: none; font-size: 1.4rem; cursor: pointer; padding: 0 4px; }}
-            .modal-close:hover {{ color: #fff; }}
-            .candidate-row {{ background: #121417; border: 1px solid #282d37; border-radius: 6px; padding: 10px 12px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }}
-        </style>
-    </head>
-    <body>
-        <div class="header">
-            <div>
-                <h1>🎵 Theme Fetcher <span style="font-size:0.75rem; background:#2b7de9; color:#fff; padding:2px 8px; border-radius:12px; vertical-align:middle; font-weight:600;">v51</span></h1>
-                <div class="stats">{get_t(cfg, "movies")}: {filme_ok}/{total_filme} • {get_t(cfg, "shows")}: {serien_ok}/{total_serien} • {get_t(cfg, "collections")}: {cols_ok}/{total_cols}</div>
-            </div>
-            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                <div style="display:inline-flex; border:1px solid #343840; border-radius:6px; overflow:hidden; margin-right:4px;"><a href="/set-language?lang=en&tab={clean_tab}&filter_status={filter_status}&q={q}" style="padding:6px 10px; font-size:0.8rem; text-decoration:none; font-weight:600; background:{'#2b7de9' if cfg.get('ui_language','en')=='en' else '#1e2126'}; color:#fff;">🇬🇧 EN</a><a href="/set-language?lang=de&tab={clean_tab}&filter_status={filter_status}&q={q}" style="padding:6px 10px; font-size:0.8rem; text-decoration:none; font-weight:600; background:{'#2b7de9' if cfg.get('ui_language','en')=='de' else '#1e2126'}; color:#fff;">🇩🇪 DE</a></div><a href="/settings" class="btn secondary">⚙️ {get_t(cfg, "settings")}</a>
-
-                <form method="post" action="/scan" style="display:inline;">
-                    <input type="hidden" name="scope" value="{current_scope}">
-                    <input type="hidden" name="tab" value="{clean_tab}">
-                    <input type="hidden" name="filter_status" value="{filter_status}">
-                    <input type="hidden" name="q" value="{q}">
-                    <button type="submit">{get_t(cfg, "scan_only", scope=scope_label)}</button>
-                </form>
-
-                <form method="post" action="/scan" style="display:inline;">
-                    <input type="hidden" name="scope" value="all">
-                    <input type="hidden" name="tab" value="{clean_tab}">
-                    <input type="hidden" name="filter_status" value="{filter_status}">
-                    <input type="hidden" name="q" value="{q}">
-                    <button type="submit" class="secondary">{get_t(cfg, "scan_all")}</button>
-                </form>
-
-                <form method="post" action="/download" style="display:inline;">
-                    <input type="hidden" name="scope" value="{current_scope}">
-                    <input type="hidden" name="tab" value="{clean_tab}">
-                    <input type="hidden" name="filter_status" value="{filter_status}">
-                    <input type="hidden" name="q" value="{q}">
-                    <button type="submit" class="success">{get_t(cfg, "download_missing", scope=scope_label, count=tab_miss)}</button>
-                </form>
-
-                <button type="button" id="btnCancel" class="danger" style="display:none;" onclick="cancelRunningAction()">{get_t(cfg, "cancel")}</button>
-            </div>
-        </div>
-
-        {saved_banner}
-
-        <!-- LIVE FORTSCHRITTS- & WARTESCHLANGEN-KARTE -->
-        <div id="progressCard" class="progress-card" style="display:none;">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-                <strong id="progStep" style="font-size:1.05rem;">{get_t(cfg, "op_in_progress")}</strong>
-                <span id="progCount" style="color:var(--text-muted); font-size:0.95rem; font-weight:600;">0 / 0</span>
-            </div>
-            <div class="progress-bar-bg">
-                <div id="progFill" class="progress-bar-fill"></div>
-            </div>
-            <div style="display:flex; justify-content:space-between; font-size:0.85rem; color:var(--text-muted);">
-                <span id="progItem">{get_t(cfg, "processing")}</span>
-                <span>{get_t(cfg, "downloaded_stat")}: <strong id="progDown" style="color:#5ce69a;">0</strong> | {get_t(cfg, "failed_stat")}: <strong id="progFail" style="color:#ff8585;">0</strong></span>
-            </div>
-
-            <div id="queueBox" class="queue-box" style="display:none;">
-                <div style="font-weight:600; margin-bottom:6px; color:#7db2ff;">{get_t(cfg, "next_in_queue")}</div>
-                <div id="queueList" style="color:var(--text-muted); font-size:0.8rem; margin-bottom:10px;">-</div>
-                <div style="font-weight:600; margin-bottom:4px; color:#5ce69a;">{get_t(cfg, "recently_finished")}</div>
-                <div id="recentList" style="font-size:0.8rem;">-</div>
-            </div>
-        </div>
-
-        <!-- REITER / TABS -->
-        <div class="tab-nav">
-            <a href="/?tab=movies&filter_status={filter_status}{f'&q={q}' if q else ''}" class="tab-btn {'active' if clean_tab in ('movies', 'filme') else ''}">🎬 {get_t(cfg, "movies")} ({filme_ok}/{total_filme})</a>
-            <a href="/?tab=shows&filter_status={filter_status}{f'&q={q}' if q else ''}" class="tab-btn {'active' if clean_tab in ('shows', 'serien') else ''}">📺 {get_t(cfg, "shows")} ({serien_ok}/{total_serien})</a>
-            <a href="/?tab=collections&filter_status={filter_status}{f'&q={q}' if q else ''}" class="tab-btn {'active' if clean_tab=='collections' else ''}">📁 {get_t(cfg, "collections")} ({cols_ok}/{total_cols})</a>
-            <a href="/?tab=libraries" class="tab-btn {'active' if clean_tab in ('libraries', 'ordner') else ''}">📂 {get_t(cfg, "libraries")} ({len(scanned_folders)})</a>
-        </div>
-
-        {'<!-- ORDNER TAB -->' if clean_tab in ('libraries', 'ordner') else ''}
-        <div style="display: {'block' if clean_tab in ('libraries', 'ordner') else 'none'}; background:var(--card-bg); padding:20px; border-radius:8px;">
-            <h3 style="margin-top:0;">{get_t(cfg, "lib_title")}</h3>
-            <p style="color:var(--text-muted); font-size:0.9rem;">{get_t(cfg, "lib_desc")}</p>
-            <ul style="line-height:1.8; font-size:0.95rem;">
-                {folder_list_html}
-            </ul>
-        </div>
-
-        <!-- FILTER-LEISTE & TABELLE -->
-        <div style="display: {'none' if clean_tab in ('libraries', 'ordner') else 'block'};">
-            <div style="background:var(--card-bg); padding:12px; border-radius:8px; margin-bottom:14px; display:flex; gap:14px; align-items:center; justify-content:space-between; flex-wrap:wrap;">
-                
-                <div class="pill-filter">
-                    <span style="font-size:0.85rem; color:var(--text-muted); margin-right:4px;">{get_t(cfg, "filter_label")}</span>
-                    <a href="/?tab={clean_tab}&filter_status=all{f'&q={q}' if q else ''}" class="pill {'active' if filter_status=='all' else ''}">{get_t(cfg, "all_pill", count=tab_total)}</a>
-                    <a href="/?tab={clean_tab}&filter_status=missing{f'&q={q}' if q else ''}" class="pill miss {'active' if filter_status=='missing' else ''}">{get_t(cfg, "missing_pill", count=tab_miss)}</a>
-                    <a href="/?tab={clean_tab}&filter_status=ok{f'&q={q}' if q else ''}" class="pill ok {'active' if filter_status=='ok' else ''}">{get_t(cfg, "present_pill", count=tab_ok)}</a>
-                </div>
-
-                <form method="get" action="/" style="display:flex; gap:6px; align-items:center;">
-                    <input type="hidden" name="tab" value="{clean_tab}">
-                    <input type="hidden" name="filter_status" value="{filter_status}">
-                    <input type="text" name="q" value="{q}" placeholder="{get_t(cfg, 'search_placeholder', scope=scope_label)}" style="width:200px;">
-                    <button type="submit" class="btn-sm">{get_t(cfg, "search_btn")}</button>
-                    {f'<a href="/?tab={clean_tab}&filter_status={filter_status}" class="btn-sm secondary">✕</a>' if q else ''}
-                </form>
-            </div>
-
-            <table>
-                <thead>
-                    <tr>
-                        <th style="width:50px;">{get_t(cfg, "th_cover")}</th>
-                        <th>{get_t(cfg, "th_title_path")}</th>
-                        <th>{get_t(cfg, "th_status")}</th>
-                        <th>{get_t(cfg, "th_preview")}</th>
-                        <th>{get_t(cfg, "th_actions")}</th>
-                    </tr>
-                </thead>
-                <tbody>{rows or f'<tr><td colspan="5" style="text-align:center; padding:30px; color:var(--text-muted);">{get_t(cfg, "no_entries", scope=scope_label)}</td></tr>'}</tbody>
-            </table>
-        </div>
-
-        <!-- THEME AUSWAHL-MODAL -->
-        <div id="themeModal" class="modal-backdrop">
-            <div class="modal">
-                <h2>
-                    <span id="themeModalTitle">{get_t(cfg, "modal_title", title="")}</span>
-                    <button class="modal-close" onclick="closeModal('themeModal')">&times;</button>
-                </h2>
-                
-                <div id="themeMetadataBanner" style="display:none; background:#192636; border:1px solid #2b4566; color:#7db2ff; padding:8px 12px; border-radius:6px; margin: 10px 0; font-size:0.85rem;"></div>
-
-                <div style="display:flex; gap:6px; margin: 12px 0 8px 0; flex-wrap:wrap; align-items:center;">
-                    <div style="position:relative; flex:1; min-width:200px; display:flex;">
-                        <input type="text" id="themeSearchInput" placeholder="{get_t(cfg, 'modal_search_placeholder')}" style="flex:1; padding-right:28px;" onkeydown="if(event.key==='Enter'){{event.preventDefault(); fetchCandidates(false);}}">
-                        <button type="button" onclick="document.getElementById('themeSearchInput').value=''; document.getElementById('themeSearchInput').focus();" title="Eingabefeld leeren" style="position:absolute; right:4px; top:50%; transform:translateY(-50%); background:transparent; border:none; color:#8b929a; cursor:pointer; font-size:0.9rem; padding:2px 6px;">✕</button>
-                    </div>
-                    <select id="themeSourceSelect" onchange="fetchCandidates(false)" style="padding:7px 10px; font-size:0.85rem; background:#1c2028; color:#e4e6eb; border:1px solid #323846; border-radius:6px;">
-                        <option value="all">🌐 Alle (YT + SC + Archive)</option>
-                        <option value="youtube">▶ YouTube</option>
-                        <option value="soundcloud">☁️ SoundCloud</option>
-                        <option value="archive">🏛️ Archive.org</option>
-                    </select>
-                    <button type="button" class="btn-sm" onclick="fetchCandidates(false)">{get_t(cfg, "modal_search_btn")}</button>
-                </div>
-                <div id="themeQuickChips" style="display:none; gap:6px; flex-wrap:wrap; margin-bottom:12px;"></div>
-
-                <div id="themeModalLoading" style="padding:25px; text-align:center; color:var(--text-muted);">
-                    Suche Soundtrack-Kandidaten auf YouTube, SoundCloud & Archive.org...
-                </div>
-
-                <div id="themeModalList" style="display:none;"></div>
-
-                <div style="margin-top:16px; border-top:1px solid #2b2f38; padding-top:12px;">
-                    <button type="button" class="btn-sm secondary" onclick="toggleLocalExtractBox()" style="width:100%; text-align:left; display:flex; justify-content:space-between; align-items:center; padding:8px 12px;">
-                        <span>🎞️ Aus lokaler Videodatei extrahieren (Fallback)</span>
-                        <span id="localExtractChevron">▼</span>
-                    </button>
-                    <div id="localExtractBox" style="display:none; margin-top:10px; background:#14171c; border:1px solid #2b2f38; border-radius:6px; padding:12px;">
-                        <div id="localExtractStatus" style="font-size:0.82rem; color:#8b929a;">Lade Video-Informationen...</div>
-                        <div id="localExtractControls" style="display:none; margin-top:10px;">
-                            <div id="localExtractPresets" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;"></div>
-                            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end;">
-                                <div>
-                                    <label style="display:block; font-size:0.75rem; color:#8b929a; margin-bottom:3px;">Startzeit (MM:SS / HH:MM:SS)</label>
-                                    <input type="text" id="localStartInput" value="00:00" style="width:120px; padding:5px 8px;" onkeydown="if(event.key==='Enter'){{event.preventDefault(); previewLocalAudio();}}">
-                                </div>
-                                <div>
-                                    <label style="display:block; font-size:0.75rem; color:#8b929a; margin-bottom:3px;">Länge (Sek.)</label>
-                                    <input type="number" id="localDurInput" value="60" min="10" max="270" style="width:80px; padding:5px 8px;" onkeydown="if(event.key==='Enter'){{event.preventDefault(); previewLocalAudio();}}">
-                                </div>
-                                <button type="button" class="btn-sm" id="btnPreviewLocalExtract" onclick="previewLocalAudio()" style="padding:6px 12px;">▶ Vorhören</button>
-                                <button type="button" class="btn-sm success" id="btnSaveLocalExtract" onclick="saveLocalAudio()" style="padding:6px 12px;">✓ Als theme.mp3 speichern</button>
-                            </div>
-                            <div id="localPreviewStatus" style="display:none; font-size:0.78rem; margin-top:8px;"></div>
-                            <div id="localAudioWrap" style="display:none; margin-top:8px;">
-                                <audio id="localExtractAudio" controls style="width:100%; height:34px;"></audio>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <script>
-            let currentModalItemId = null;
-
-            // Audio-Autostopp & 50% Standard-Lautstärke
-            document.addEventListener('play', function(e){{
-                e.target.volume = 0.5; // Angenehme Standard-Lautstärke
-                var audios = document.getElementsByTagName('audio');
-                for(var i = 0, len = audios.length; i < len; i++){{
-                    if(audios[i] != e.target){{
-                        audios[i].pause();
-                    }}
-                }}
-            }}, true);
-
-            function formatTimeSec(sec) {{
-                if (isNaN(sec) || sec < 0) return '00:00';
-                const m = Math.floor(sec / 60);
-                const s = Math.floor(sec % 60);
-                return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
-            }}
-
-            function togglePlay(id) {{
-                const audio = document.getElementById('audio_' + id);
-                const btn = document.getElementById('btn_play_' + id);
-                if (!audio) return;
-                if (audio.paused) {{
-                    audio.volume = 0.5;
-                    document.querySelectorAll('audio').forEach(a => {{ if (a !== audio) a.pause(); }});
-                    document.querySelectorAll('[id^="btn_play_"]').forEach(b => {{ b.innerText = '▶'; }});
-                    if (btn) btn.innerText = '⏳';
-                    audio.play().then(() => {{
-                        if (btn) btn.innerText = '⏸';
-                    }}).catch(e => {{
-                        console.error('Audio Play Error:', e);
-                        if (btn) {{
-                            btn.innerText = '⚠️';
-                            btn.title = 'Audio-Stream nicht verfügbar. Klicke rechts auf "Auf YouTube öffnen" oder wähle einen anderen Treffer!';
-                        }}
-                    }});
-                }} else {{
-                    audio.pause();
-                    if (btn) btn.innerText = '▶';
-                }}
-            }}
-
-            function seekMid(id) {{
-                const audio = document.getElementById('audio_' + id);
-                if (!audio) return;
-                if (audio.duration && !isNaN(audio.duration) && audio.duration > 0) {{
-                    audio.currentTime = audio.duration / 2;
-                }} else {{
-                    audio.currentTime = 45;
-                }}
-                if (audio.paused) {{
-                    togglePlay(id);
-                }}
-            }}
-
-            function onSeekInput(id) {{
-                const audio = document.getElementById('audio_' + id);
-                const slider = document.getElementById('seek_' + id);
-                if (!audio || !slider) return;
-                if (audio.duration && !isNaN(audio.duration)) {{
-                    audio.currentTime = (slider.value / 100) * audio.duration;
-                }}
-            }}
-
-            function updateSeek(id) {{
-                const audio = document.getElementById('audio_' + id);
-                const slider = document.getElementById('seek_' + id);
-                const timeSpan = document.getElementById('time_' + id);
-                const btn = document.getElementById('btn_play_' + id);
-                if (!audio || !slider) return;
-
-                if (audio.paused && btn && btn.innerText !== '▶') {{
-                    btn.innerText = '▶';
-                }} else if (!audio.paused && btn && btn.innerText !== '⏸') {{
-                    btn.innerText = '⏸';
-                }}
-
-                if (audio.duration && !isNaN(audio.duration) && audio.duration > 0) {{
-                    slider.value = (audio.currentTime / audio.duration) * 100;
-                    if (timeSpan) {{
-                        timeSpan.innerText = formatTimeSec(audio.currentTime) + ' / ' + formatTimeSec(audio.duration);
-                    }}
-                }}
-            }}
-
-            function initSeek(id) {{
-                const audio = document.getElementById('audio_' + id);
-                const timeSpan = document.getElementById('time_' + id);
-                if (audio && timeSpan && audio.duration && !isNaN(audio.duration)) {{
-                    timeSpan.innerText = '00:00 / ' + formatTimeSec(audio.duration);
-                }}
-            }}
-
-            async function toggleLocalExtractBox() {{
-                const box = document.getElementById('localExtractBox');
-                const chev = document.getElementById('localExtractChevron');
-                if (!box) return;
-                if (box.style.display === 'none') {{
-                    box.style.display = 'block';
-                    if (chev) chev.innerText = '▲';
-                    await loadLocalVideoInfo();
-                }} else {{
-                    box.style.display = 'none';
-                    if (chev) chev.innerText = '▼';
-                }}
-            }}
-
-            async function loadLocalVideoInfo() {{
-                const statusEl = document.getElementById('localExtractStatus');
-                const ctrlEl = document.getElementById('localExtractControls');
-                const presetsEl = document.getElementById('localExtractPresets');
-                if (!statusEl || !currentModalItemId) return;
-                statusEl.innerText = 'Analysiere lokale Videodatei (Kapitel & Dauer)...';
-                ctrlEl.style.display = 'none';
-                try {{
-                    const resp = await fetch('/api/local-video-info/' + currentModalItemId);
-                    const data = await resp.json();
-                    if (!data.ok) {{
-                        statusEl.innerHTML = '<span style="color:#ff8585;">' + (data.msg || 'Nicht verfügbar') + '</span>';
-                        return;
-                    }}
-                    statusEl.innerHTML = '📄 <strong>' + data.filename + '</strong> <span style="color:#8b929a;">(Dauer: ' + data.duration_str + ')</span>';
-                    ctrlEl.style.display = 'block';
-                    const chips = [];
-                    (data.chapters || []).forEach(ch => {{
-                        chips.push({{ label: '📌 ' + ch.title + ' (' + ch.start_str + ')', start_str: ch.start_str, duration: ch.duration }});
-                    }});
-                    (data.presets || []).forEach(pr => {{
-                        chips.push({{ label: '⏱ ' + pr.label, start_str: pr.start_str, duration: pr.duration }});
-                    }});
-                    presetsEl.innerHTML = chips.map(c =>
-                        `<button type="button" class="btn-sm secondary" style="font-size:0.74rem; padding:3px 8px;" onclick="selectLocalPreset('${{c.start_str}}', ${{c.duration}})">${{c.label}}</button>`
-                    ).join('');
-                    if (chips.length > 0) {{
-                        document.getElementById('localStartInput').value = chips[0].start_str;
-                        document.getElementById('localDurInput').value = chips[0].duration;
-                    }}
-                }} catch (e) {{
-                    statusEl.innerHTML = '<span style="color:#ff8585;">Fehler: ' + e + '</span>';
-                }}
-            }}
-
-            function selectLocalPreset(startStr, dur) {{
-                document.getElementById('localStartInput').value = startStr;
-                document.getElementById('localDurInput').value = dur;
-                previewLocalAudio();
-            }}
-
-            async function previewLocalAudio() {{
-                const startVal = document.getElementById('localStartInput').value.trim() || '00:00';
-                const durRaw = parseInt(document.getElementById('localDurInput').value || '60', 10);
-                const durVal = isNaN(durRaw) ? 60 : Math.max(10, Math.min(270, durRaw));
-                const wrap = document.getElementById('localAudioWrap');
-                const audio = document.getElementById('localExtractAudio');
-                const btn = document.getElementById('btnPreviewLocalExtract');
-                const stEl = document.getElementById('localPreviewStatus');
-                if (!wrap || !audio) return;
-
-                if (btn) {{ btn.disabled = true; btn.innerText = '⏳ Lädt...'; }}
-                if (stEl) {{
-                    stEl.style.display = 'block';
-                    stEl.style.color = '#7db2ff';
-                    stEl.innerText = '⏳ Extrahiere Vorschau ab ' + startVal + ' (' + durVal + 's)...';
-                }}
-                audio.pause();
-                const previewUrl = '/api/local-audio-preview/' + currentModalItemId + '?start=' + encodeURIComponent(startVal) + '&duration=' + durVal + '&t=' + Date.now();
-                try {{
-                    const resp = await fetch(previewUrl);
-                    if (!resp.ok) {{
-                        let errMsg = 'HTTP ' + resp.status;
-                        try {{
-                            const errJson = await resp.json();
-                            if (errJson && errJson.detail) errMsg = errJson.detail;
-                        }} catch (ignore) {{}}
-                        if (stEl) {{
-                            stEl.style.display = 'block';
-                            stEl.style.color = '#ff8585';
-                            stEl.innerText = '⚠️ ' + errMsg;
-                        }}
-                        return;
-                    }}
-                    const blob = await resp.blob();
-                    if (audio.dataset.blobUrl) {{
-                        try {{ URL.revokeObjectURL(audio.dataset.blobUrl); }} catch (ignore) {{}}
-                    }}
-                    const objUrl = URL.createObjectURL(blob);
-                    audio.dataset.blobUrl = objUrl;
-                    wrap.style.display = 'block';
-                    audio.src = objUrl;
-                    audio.load();
-                    audio.volume = 0.5;
-                    if (stEl) {{
-                        stEl.style.display = 'block';
-                        stEl.style.color = '#5ce69a';
-                        stEl.innerText = '▶ Vorschau ab ' + startVal + ' (' + durVal + 's)';
-                    }}
-                    audio.play().catch(e => console.error('Local Preview Error:', e));
-                }} catch (e) {{
-                    if (stEl) {{
-                        stEl.style.display = 'block';
-                        stEl.style.color = '#ff8585';
-                        stEl.innerText = '⚠️ Vorschau fehlgeschlagen: ' + e;
-                    }}
-                }} finally {{
-                    if (btn) {{ btn.disabled = false; btn.innerText = '▶ Vorhören'; }}
-                }}
-            }}
-
-            async function saveLocalAudio() {{
-                const btn = document.getElementById('btnSaveLocalExtract');
-                const startVal = document.getElementById('localStartInput').value.trim() || '00:00';
-                const durVal = parseInt(document.getElementById('localDurInput').value || '60', 10);
-                if (btn) {{ btn.disabled = true; btn.innerText = '⏳ Extrahiere...'; }}
-                try {{
-                    const resp = await fetch('/api/extract-local-theme/' + currentModalItemId, {{
-                        method: 'POST',
-                        headers: {{ 'Content-Type': 'application/json' }},
-                        body: JSON.stringify({{ start_sec: startVal, duration_sec: durVal }})
-                    }});
-                    const data = await resp.json();
-                    if (data.ok) {{
-                        const itemId = currentModalItemId;
-                        closeModal('themeModal');
-                        markItemCompleted(itemId, data.video_title || 'Lokal extrahiert', true);
-                    }} else {{
-                        alert('Fehler: ' + (data.msg || 'Unbekannt'));
-                    }}
-                }} catch (e) {{
-                    alert('Fehler beim Speichern: ' + e);
-                }} finally {{
-                    if (btn) {{ btn.disabled = false; btn.innerText = '✓ Als theme.mp3 speichern'; }}
-                }}
-            }}
-
-            function closeModal(id) {{
-                const modal = document.getElementById(id);
-                if (modal) {{
-                    const audios = modal.getElementsByTagName('audio');
-                    for (let a of audios) a.pause();
-                    document.querySelectorAll('[id^="btn_play_"]').forEach(b => {{ b.innerText = '▶'; }});
-                    modal.style.display = 'none';
-                }}
-            }}
-
-            function quickSearchChip(val) {{
-                const inp = document.getElementById('themeSearchInput');
-                if (inp) {{
-                    inp.value = val;
-                    fetchCandidates(false);
-                }}
-            }}
-
-            async function openThemeModal(itemId) {{
-                currentModalItemId = itemId;
-                const modal = document.getElementById('themeModal');
-                const row = document.getElementById('row_' + itemId);
-                const titleStr = row ? row.querySelector('strong').innerText.trim() : 'Titel';
-                const origEl = document.getElementById('orig_disp_' + itemId);
-                const origStr = origEl ? origEl.innerText.replace(/^\\[|\\]$/g, '').trim() : '';
-
-                document.getElementById('themeModalTitle').innerText = titleStr;
-                document.getElementById('themeSearchInput').value = origStr || titleStr;
-                const srcSel = document.getElementById('themeSourceSelect');
-                if (srcSel) srcSel.value = 'all';
-                const banner = document.getElementById('themeMetadataBanner');
-                if (banner) banner.style.display = 'none';
-                const locBox = document.getElementById('localExtractBox');
-                if (locBox) locBox.style.display = 'none';
-                const locChev = document.getElementById('localExtractChevron');
-                if (locChev) locChev.innerText = '▼';
-                const locWrap = document.getElementById('localAudioWrap');
-                if (locWrap) locWrap.style.display = 'none';
-                const locPrevSt = document.getElementById('localPreviewStatus');
-                if (locPrevSt) {{ locPrevSt.style.display = 'none'; locPrevSt.innerText = ''; }}
-                const locAudio = document.getElementById('localExtractAudio');
-                if (locAudio) {{ locAudio.pause(); locAudio.removeAttribute('src'); }}
-                modal.style.display = 'flex';
-
-                await fetchCandidates(true);
-            }}
-
-            async function fetchCandidates(isAutoInit = false) {{
-                const loading = document.getElementById('themeModalLoading');
-                const list = document.getElementById('themeModalList');
-                const q = isAutoInit ? '' : document.getElementById('themeSearchInput').value.trim();
-                const srcEl = document.getElementById('themeSourceSelect');
-                const srcVal = srcEl ? srcEl.value : 'all';
-
-                loading.style.display = 'block';
-                list.style.display = 'none';
-                list.innerHTML = '';
-
-                try {{
-                    const url = '/api/theme-candidates/' + currentModalItemId + '?source=' + encodeURIComponent(srcVal) + (q ? ('&q=' + encodeURIComponent(q)) : '');
-                    const resp = await fetch(url);
-                    const data = await resp.json();
-
-                    loading.style.display = 'none';
-                    list.style.display = 'block';
-
-                    const chipsBox = document.getElementById('themeQuickChips');
-                    if (chipsBox) {{
-                        const chipList = [];
-                        if (data.original_title) chipList.push(data.original_title);
-                        if (data.title && data.title.toLowerCase() !== (data.original_title || '').toLowerCase()) chipList.push(data.title);
-                        if (data.soundtrack_info && data.soundtrack_info.composer && data.soundtrack_info.title && !['soundtrack', 'theme song', 'titelmusik'].includes(data.soundtrack_info.title.toLowerCase())) chipList.push(data.soundtrack_info.composer + ' ' + data.soundtrack_info.title);
-                        if (data.soundtrack_info && data.soundtrack_info.composer) chipList.push(data.soundtrack_info.composer + ' ' + (data.original_title || data.title || ''));
-                        if (chipList.length > 0) {{
-                            chipsBox.style.display = 'flex';
-                            chipsBox.innerHTML = '<span style="font-size:0.75rem; color:#8b929a; align-self:center;">Schnellsuche:</span>' + chipList.map(ch =>
-                                `<button type="button" class="btn-sm secondary" style="font-size:0.74rem; padding:3px 8px;" onclick="quickSearchChip(${{JSON.stringify(ch).replace(/"/g, '&quot;')}})">🔍 ${{ch}}</button>`
-                            ).join('');
-                        }} else {{
-                            chipsBox.style.display = 'none';
-                        }}
-                    }}
-
-                    const banner = document.getElementById('themeMetadataBanner');
-                    if (data.soundtrack_info && data.soundtrack_info.display) {{
-                        banner.style.display = 'block';
-                        banner.innerHTML = '🎯 <strong>Erkannter Soundtrack:</strong> ' + data.soundtrack_info.display + ' <span style="color:#8b929a;">(Quelle: ' + data.soundtrack_info.source + ')</span>';
-                    }}
-
-                    if (!data.ok || !data.candidates || data.candidates.length === 0) {{
-                        list.innerHTML = '<div style="text-align:center; padding:20px; color:var(--text-muted);">{get_t(cfg, "modal_no_matches")}</div>';
-                        return;
-                    }}
-
-                    window.modalCandidates = {{}};
-                    data.candidates.forEach(c => {{
-                        const key = c.dom_id || c.id;
-                        window.modalCandidates[key] = c;
-                    }});
-
-                    list.innerHTML = data.candidates.map(c => {{
-                        const key = c.dom_id || c.id;
-                        const srcName = c.source || 'YouTube';
-                        const srcBg = srcName === 'SoundCloud' ? '#c2410c' : (srcName === 'Archive.org' ? '#0f766e' : (srcName === 'ThemerrDB' ? '#6d28d9' : '#991b1b'));
-                        return `
-                        <div class="candidate-row" style="padding:12px; border-bottom:1px solid #2b2f38; display:flex; flex-direction:column; gap:8px;">
-                            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
-                                <div style="flex:1;">
-                                    <div style="font-weight:600; font-size:0.92rem; color:#e4e6eb;">
-                                        <span style="display:inline-block; font-size:0.68rem; background:${{srcBg}}; color:#fff; padding:1px 6px; border-radius:4px; margin-right:6px; vertical-align:middle;">${{srcName}}</span>${{c.title}}
-                                    </div>
-                                    <div style="font-size:0.75rem; color:#8b929a; margin-top:2px;">
-                                        ${{c.uploader ? (c.uploader + ' • ') : ''}}{get_t(cfg, "modal_length")}${{c.duration_str}}
-                                        • <a href="${{c.url}}" target="_blank" rel="noopener" style="color:#7db2ff; text-decoration:none;">Öffnen ↗</a>
-                                    </div>
-                                </div>
-                                <button type="button" class="btn-sm success" id="btn_apply_${{key}}" style="padding:6px 14px; font-weight:600;" onclick="applyCandidateById('${{key}}')">{get_t(cfg, "modal_apply")}</button>
-                            </div>
-                            
-                            <div style="display:flex; align-items:center; gap:8px; background:#181b20; padding:6px 10px; border-radius:6px; border:1px solid #2d323b;">
-                                <audio id="audio_${{key}}" preload="none" src="/api/candidate-stream?v=${{encodeURIComponent(c.url || c.id)}}" ontimeupdate="updateSeek('${{key}}')" onloadedmetadata="initSeek('${{key}}')"></audio>
-                                
-                                <button type="button" class="btn-sm" id="btn_play_${{key}}" onclick="togglePlay('${{key}}')" style="background:#2b7de9; min-width:32px; padding:4px 8px;" title="Play / Pause">▶</button>
-                                <button type="button" class="btn-sm secondary" onclick="seekMid('${{key}}')" style="font-size:0.75rem; padding:4px 8px; white-space:nowrap;" title="{get_t(cfg, 'modal_seek_title')}">{get_t(cfg, "modal_seek_mid")}</button>
-                                
-                                <input type="range" id="seek_${{key}}" min="0" max="100" value="0" style="flex:1; cursor:pointer; accent-color:#2b7de9;" oninput="onSeekInput('${{key}}')">
-                                
-                                <span id="time_${{key}}" style="font-size:0.75rem; color:#8b929a; font-family:monospace; min-width:85px; text-align:right;">00:00 / ${{c.duration_str || '--:--'}}</span>
-                            </div>
-                        </div>
-                    `;}}).join('');
-
-                }} catch (e) {{
-                    loading.style.display = 'none';
-                    list.style.display = 'block';
-                    list.innerHTML = '<div style="color:#ff8585; padding:15px;">{get_t(cfg, "modal_search_err")}' + e + '</div>';
-                }}
-            }}
-
-            async function editOrigTitle(itemId) {{
-                const wrap = document.getElementById('orig_wrap_' + itemId);
-                if (!wrap) return;
-                const currentOrig = wrap.getAttribute('data-orig') || '';
-                const localTitle = wrap.getAttribute('data-title') || '';
-                const nextVal = prompt('Originaltitel eingeben (leer lassen zum Zurücksetzen):', currentOrig);
-                if (nextVal === null) return;
-                const cleaned = nextVal.trim();
-                try {{
-                    const resp = await fetch('/api/update-orig-title/' + encodeURIComponent(itemId), {{
-                        method: 'POST',
-                        headers: {{ 'Content-Type': 'application/json' }},
-                        body: JSON.stringify({{ original_title: cleaned }})
-                    }});
-                    const data = await resp.json();
-                    if (data.ok) {{
-                        const saved = (data.original_title || '').trim();
-                        wrap.setAttribute('data-orig', saved);
-                        if (saved && saved.toLowerCase() !== localTitle.toLowerCase()) {{
-                            wrap.innerHTML = ' <small style="color:#9aa4b2; font-weight:normal;">[' + saved.replace(/</g, '&lt;').replace(/>/g, '&gt;') + ']</small>';
-                        }} else {{
-                            wrap.innerHTML = '';
-                        }}
-                    }} else {{
-                        alert(data.msg || 'Fehler beim Speichern');
-                    }}
-                }} catch (e) {{
-                    alert('Request failed: ' + e);
-                }}
-            }}
-
-            async function applyCandidateById(candidateId) {{
-                const c = (window.modalCandidates && window.modalCandidates[candidateId]) || {{}};
-                const btn = document.getElementById('btn_apply_' + candidateId);
-                if (btn) {{
-                    btn.innerText = '⏳';
-                    btn.disabled = true;
-                }}
-
-                const itemId = currentModalItemId;
-                closeModal('themeModal');
-
-                const staticEl = document.getElementById('status_static_' + itemId);
-                const barBox = document.getElementById('prog_bar_box_' + itemId);
-                const barTxt = document.getElementById('prog_bar_txt_' + itemId);
-                if (staticEl) staticEl.style.display = 'none';
-                if (barBox) barBox.style.display = 'block';
-                if (barTxt) barTxt.innerText = 'Download gestartet...';
-
-                const fd = new FormData();
-                fd.append('custom_input', c.url || ('https://www.youtube.com/watch?v=' + candidateId));
-                fd.append('custom_title', c.title || '');
-
-                try {{
-                    const resp = await fetch('/api/download-single/' + itemId, {{
-                        method: 'POST',
-                        body: fd
-                    }});
-                    const card = document.getElementById('progressCard');
-                    if (card) card.style.display = 'block';
-                    pollProgress();
-                }} catch (e) {{
-                    if (barTxt) barTxt.innerText = 'Fehler: ' + e;
-                }}
-            }}
-
-            async function submitInlineDownload(itemId, formEl) {{
-                const inp = formEl.querySelector('input[name="custom_input"]');
-                const val = (inp ? inp.value : '').trim();
-                if (!val) return;
-
-                const staticEl = document.getElementById('status_static_' + itemId);
-                const barBox = document.getElementById('prog_bar_box_' + itemId);
-                const barTxt = document.getElementById('prog_bar_txt_' + itemId);
-                if (staticEl) staticEl.style.display = 'none';
-                if (barBox) barBox.style.display = 'block';
-                if (barTxt) barTxt.innerText = 'Download gestartet...';
-
-                const fd = new FormData();
-                fd.append('custom_input', val);
-
-                try {{
-                    const resp = await fetch('/api/download-single/' + itemId, {{
-                        method: 'POST',
-                        body: fd
-                    }});
-                    const card = document.getElementById('progressCard');
-                    if (card) card.style.display = 'block';
-                    pollProgress();
-                }} catch (e) {{
-                    if (barTxt) barTxt.innerText = 'Fehler: ' + e;
-                }}
-            }}
-
-            async function cancelRunningAction() {{
-                try {{
-                    await fetch('/api/cancel', {{ method: 'POST' }});
-                    document.getElementById('progStep').innerText = 'Abbruch angefordert...';
-                }} catch (e) {{}}
-            }}
-
-            async function pollProgress() {{
-                try {{
-                    const resp = await fetch('/api/progress');
-                    const data = await resp.json();
-                    const card = document.getElementById('progressCard');
-                    const cancelBtn = document.getElementById('btnCancel');
-                    const qBox = document.getElementById('queueBox');
-                    
-                    if (data.is_running) {{
-                        card.style.display = 'block';
-                        cancelBtn.style.display = 'inline-flex';
-                        document.getElementById('progStep').innerText = (data.action_type === 'download' ? '⬇️ ' : '🔍 ') + data.current_step;
-                        document.getElementById('progCount').innerText = data.processed + ' / ' + data.total + ' (' + data.percent + '%)';
-                        document.getElementById('progFill').style.width = data.percent + '%';
-                        document.getElementById('progItem').innerText = data.current_item_title || '';
-                        document.getElementById('progDown').innerText = data.new_downloaded;
-                        document.getElementById('progFail').innerText = data.failed;
-
-                        // Tabellen-Fortschrittsbalken pro Zeile
-                        if (data.current_item_id) {{
-                            const barBox = document.getElementById('prog_bar_box_' + data.current_item_id);
-                            const barFill = document.getElementById('prog_bar_fill_' + data.current_item_id);
-                            const barTxt = document.getElementById('prog_bar_txt_' + data.current_item_id);
-                            const staticEl = document.getElementById('status_static_' + data.current_item_id);
-                            
-                            if (barBox && barFill && barTxt) {{
-                                barBox.style.display = 'block';
-                                if (staticEl) staticEl.style.display = 'none';
-                                const itemInfo = (data.item_status && data.item_status[data.current_item_id]) || {{}};
-                                const pct = itemInfo.percent || 50;
-                                barFill.style.width = pct + '%';
-                                barTxt.innerText = itemInfo.step || 'Lädt Theme...';
-                            }}
-                        }}
-
-                        if (data.action_type === 'download') {{
-                            qBox.style.display = 'block';
-                            if (data.queue && data.queue.length > 0) {{
-                                document.getElementById('queueList').innerText = data.queue.slice(0, 6).join(' • ') + (data.queue.length > 6 ? ' ... (+' + (data.queue.length - 6) + ' weitere)' : '');
-                            }} else {{
-                                document.getElementById('queueList').innerText = '{get_t(cfg, "no_more_queue")}';
-                            }}
-
-                            if (data.recent_finished && data.recent_finished.length > 0) {{
-                                document.getElementById('recentList').innerHTML = data.recent_finished.slice(0, 4).map(r => 
-                                    '<div style=\"color:' + (r.ok ? '#5ce69a' : '#ff8585') + '; margin-bottom:2px;\">' + (r.ok ? '✓ ' : '✕ ') + '<strong>' + r.title + '</strong>: ' + r.msg + '</div>'
-                                ).join('');
-                            }}
-                        }} else {{
-                            qBox.style.display = 'none';
-                        }}
-                    }} else {{
-                        cancelBtn.style.display = 'none';
-                        if (data.total > 0 && data.processed >= data.total) {{
-                            card.style.display = 'block';
-                            document.getElementById('progStep').innerText = '✓ ' + data.current_step;
-                            document.getElementById('progFill').style.width = '100%';
-                            document.getElementById('progDown').innerText = data.new_downloaded;
-                            document.getElementById('progFail').innerText = data.failed;
-
-                            // Statusanzeige nach Fertigstellung
-                            if (data.current_item_id) {{
-                                const barBox = document.getElementById('prog_bar_box_' + data.current_item_id);
-                                const staticEl = document.getElementById('status_static_' + data.current_item_id);
-                                if (barBox) barBox.style.display = 'none';
-                                if (staticEl) {{
-                                    staticEl.style.display = 'block';
-                                    staticEl.innerHTML = '<span class="badge ok">✓ Vorhanden</span>' + 
-                                        (data.current_item_title ? ('<br><span class="meta" style="color:#5ce69a;">' + data.current_item_title + '</span>') : '');
-                                }}
-                                const row = document.getElementById('row_' + data.current_item_id);
-                                if (row) {{
-                                    const previewCell = row.cells[3];
-                                    if (previewCell && (!previewCell.querySelector('audio') || previewCell.innerText.includes('-'))) {{
-                                        previewCell.innerHTML = '<audio controls preload="none" style="height:32px; width:190px;"><source src="/audio/' + data.current_item_id + '" type="audio/mpeg"></audio>';
-                                    }}
-                                }}
-                            }}
-
-                            // Fortschrittskarte nach kurzer Verweildauer ausblenden (kein Seiten-Reload!)
-                            if (!window.hideProgressTimeout) {{
-                                window.hideProgressTimeout = setTimeout(() => {{
-                                    const cardEl = document.getElementById('progressCard');
-                                    if (cardEl) cardEl.style.display = 'none';
-                                    window.hideProgressTimeout = null;
-                                }}, 3500);
-                            }}
-                        }}
-                    }}
-                }} catch (e) {{}}
-            }}
-
-            setInterval(pollProgress, 1200);
-            pollProgress();
-        </script>
-    </body>
-    </html>
-    """
